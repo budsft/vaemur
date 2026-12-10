@@ -1,0 +1,80 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+import io.github.budsft.vaemur
+
+// An in-window modal panel. Its content is loaded only while open.
+Item {
+    id: sheet
+
+    property real radius: 18
+    readonly property bool shown: loader.status === Loader.Ready && loader.item !== null
+
+    signal opening()
+
+    visible: shown || fade.running
+    z: 100
+
+    function open(url, props) {
+        sheet.opening()
+        loader.setSource(url, props)
+        if (loader.item)
+            loader.item.forceActiveFocus()
+    }
+
+    function close() {
+        loader.source = ""
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: sheet.radius
+        color: "black"
+        opacity: sheet.shown ? 0.38 : 0
+        Behavior on opacity { NumberAnimation { id: fade; duration: 140 } }
+        TapHandler { onTapped: sheet.close() }
+        WheelHandler { onWheel: event => event.accepted = true }
+    }
+
+    Rectangle {
+        id: panel
+        visible: sheet.shown
+        anchors.centerIn: parent
+        width: Math.min(sheet.width - 24, loader.item ? loader.item.implicitWidth + 40 : 400)
+        height: Math.min(sheet.height - 24, flick.contentHeight + 32)
+        radius: 16
+        color: Kirigami.Theme.backgroundColor
+        border.width: 1
+        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.14)
+        scale: sheet.shown ? 1 : 0.96
+        Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+        // keep clicks inside the panel from closing it
+        TapHandler {}
+
+        Flickable {
+            id: flick
+            anchors.fill: parent
+            anchors.margins: 16
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            contentWidth: width
+            contentHeight: loader.item ? loader.item.implicitHeight : 0
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+
+            Loader {
+                id: loader
+                width: flick.width
+                height: item ? item.implicitHeight : 0
+            }
+        }
+    }
+
+    Connections {
+        target: loader.item
+        ignoreUnknownSignals: true
+        function onDone() { sheet.close() }
+    }
+}

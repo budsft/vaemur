@@ -1,0 +1,125 @@
+import QtQuick
+import org.kde.kirigami as Kirigami
+import io.github.budsft.vaemur
+
+// A timer in the Compact (list) view.
+TimerItem {
+    id: row
+
+    readonly property real s: Ui.cardScale
+    readonly property bool hovered: hover.hovered
+    dialItem: dial
+    height: 64 * s
+    z: dial.animating ? 2 : 0
+
+    HoverHandler { id: hover }
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.leftMargin: 8
+        anchors.rightMargin: 8
+        anchors.topMargin: 3
+        anchors.bottomMargin: 3
+        radius: 14 * row.s
+        color: Qt.alpha(Kirigami.Theme.textColor, row.hovered ? 0.06 : 0.035)
+        border.width: row.finished ? 1.5 : 0
+        border.color: Ui.accent
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: menuComponent.createObject(row, { timer: row }).popup()
+        }
+        TapHandler {
+            onDoubleTapped: row.openFocus()
+        }
+
+        Dial {
+            id: dial
+            x: 10 * row.s
+            anchors.verticalCenter: parent.verticalCenter
+            width: 42 * row.s
+            height: width
+            thickness: Math.max(3, 4 * row.s)
+            showText: false
+            fraction: row.fraction
+            running: row.running
+            finished: row.finished
+            timeText: row.timeText
+
+            Kirigami.Icon {
+                anchors.centerIn: parent
+                width: parent.width * 0.42
+                height: width
+                isMask: true
+                color: Ui.accent
+                source: row.finished ? "dialog-ok-apply" : row.running ? "media-playback-pause" : "media-playback-start"
+                opacity: dialHover.hovered || !row.running ? 1 : 0.0
+            }
+            HoverHandler { id: dialHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: row.primary() }
+        }
+
+        Column {
+            anchors.left: dial.right
+            anchors.leftMargin: 12 * row.s
+            anchors.right: time.left
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 1
+            Text {
+                width: parent.width
+                text: row.displayLabel
+                elide: Text.ElideRight
+                color: Kirigami.Theme.textColor
+                font.pixelSize: 13.5 * row.s
+                font.weight: Font.DemiBold
+            }
+            Text {
+                width: parent.width
+                text: row.subtitle + (row.repeat ? " · repeats" : "")
+                elide: Text.ElideRight
+                color: row.finished ? Ui.accent : Kirigami.Theme.disabledTextColor
+                font.pixelSize: 11 * row.s
+            }
+        }
+
+        Text {
+            id: time
+            anchors.right: actions.left
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            text: row.timeText
+            color: row.finished ? Ui.accent : Kirigami.Theme.textColor
+            font.pixelSize: 22 * row.s
+            font.weight: Font.Medium
+            font.features: { "tnum": 1 }
+        }
+
+        Row {
+            id: actions
+            anchors.right: parent.right
+            anchors.rightMargin: 6
+            anchors.verticalCenter: parent.verticalCenter
+            width: row.hovered ? implicitWidth : 0
+            clip: true
+            Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+            IconButton {
+                size: 28 * row.s
+                icon: "list-add"
+                tip: "Add 1 minute"
+                onClicked: row.addMinute()
+            }
+            IconButton {
+                size: 28 * row.s
+                icon: "overflow-menu"
+                tip: "More"
+                onClicked: menuComponent.createObject(row, { timer: row }).popup()
+            }
+        }
+    }
+
+    Component {
+        id: menuComponent
+        TimerMenu {}
+    }
+}

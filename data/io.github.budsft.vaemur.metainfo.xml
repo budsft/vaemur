@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.budsft.vaemur</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Vaemur</name>
+  <summary>Light, elegant timers for KDE Plasma</summary>
+  <description>
+    <p>
+      Vaemur keeps timers in groups such as Cooking, Study or Work. Each group
+      has a template, so a new timer starts with the right length and style.
+      Starting a timer plays one of ten animations, or a random one.
+    </p>
+    <ul>
+      <li>Mini, Compact, Regular and Focus views, and three timer sizes</li>
+      <li>Frameless window with rounded corners and hidden controls</li>
+      <li>Keeps counting in a tiny background process when the window is closed</li>
+      <li>Exact finishes, even across suspend, with a notification and a chime</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.budsft.vaemur.desktop</launchable>
+  <url type="homepage">https://github.com/budsft/vaemur</url>
+  <developer id="io.github.budsft">
+    <name>budsft</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Utility</category>
+    <category>Clock</category>
+  </categories>
+  <provides>
+    <binary>vaemur</binary>
+  </provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-10">
+      <description><p>First release.</p></description>
+    </release>
+  </releases>
+</component>

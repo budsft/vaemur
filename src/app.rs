@@ -1,0 +1,803 @@
+//! `App`: the QML singleton that owns the state. It is also the list model
+//! of the current group's timers, so a delegate only re-evaluates when its
+//! own row changes, never on a clock tick.
+
+use crate::model::{AnimChoice, State, TimerState};
+use crate::store;
+use core::pin::Pin;
+use cxx_qt::CxxQtType;
+use cxx_qt_lib::{QByteArray, QHash, QHashPair_i32_QByteArray, QModelIndex, QString, QVariant, QVector};
+use std::path::PathBuf;
+
+#[cxx_qt::bridge]
+pub mod qobject {
+    unsafe extern "C++" {
+        include!(<QtCore/QAbstractListModel>);
+        type QAbstractListModel;
+
+        include!("cxx-qt-lib/qmodelindex.h");
+        type QModelIndex = cxx_qt_lib::QModelIndex;
+        include!("cxx-qt-lib/qvariant.h");
+        type QVariant = cxx_qt_lib::QVariant;
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+        include!("cxx-qt-lib/qhash.h");
+        type QHash_i32_QByteArray = cxx_qt_lib::QHash<cxx_qt_lib::QHashPair_i32_QByteArray>;
+        include!("cxx-qt-lib/qvector.h");
+        type QVector_i32 = cxx_qt_lib::QVector<i32>;
+    }
+
+    unsafe extern "RustQt" {
+        #[qobject]
+        #[base = QAbstractListModel]
+        #[qml_element]
+        #[qml_singleton]
+        #[qproperty(i32, current_group, cxx_name = "currentGroup", READ, WRITE = set_current_group_checked, NOTIFY)]
+        #[qproperty(QString, groups_json, cxx_name = "groupsJson", READ, NOTIFY)]
+        #[qproperty(QString, settings_json, cxx_name = "settingsJson", READ, NOTIFY)]
+        #[qproperty(QString, featured_json, cxx_name = "featuredJson", READ, NOTIFY)]
+        #[qproperty(f64, next_due_ms, cxx_name = "nextDueMs", READ, NOTIFY)]
+        #[qproperty(i32, running_count, cxx_name = "runningCount", READ, NOTIFY)]
+        #[qproperty(i32, active_count, cxx_name = "activeCount", READ, NOTIFY)]
+        type App = super::AppRust;
+    }
+
+    // -- list model plumbing ------------------------------------------------
+    unsafe extern "RustQt" {
+        #[qinvokable]
+        #[cxx_override]
+        #[cxx_name = "rowCount"]
+        fn row_count(self: &App, parent: &QModelIndex) -> i32;
+
+        #[qinvokable]
+        #[cxx_override]
+        fn data(self: &App, index: &QModelIndex, role: i32) -> QVariant;
+
+        #[qinvokable]
+        #[cxx_override]
+        #[cxx_name = "roleNames"]
+        fn role_names(self: &App) -> QHash_i32_QByteArray;
+
+        #[inherit]
+        fn index(self: &App, row: i32, column: i32, parent: &QModelIndex) -> QModelIndex;
+
+        #[inherit]
+        #[cxx_name = "beginInsertRows"]
+        unsafe fn begin_insert_rows(self: Pin<&mut App>, parent: &QModelIndex, first: i32, last: i32);
+        #[inherit]
+        #[cxx_name = "endInsertRows"]
+        unsafe fn end_insert_rows(self: Pin<&mut App>);
+        #[inherit]
+        #[cxx_name = "beginRemoveRows"]
+        unsafe fn begin_remove_rows(self: Pin<&mut App>, parent: &QModelIndex, first: i32, last: i32);
+        #[inherit]
+        #[cxx_name = "endRemoveRows"]
+        unsafe fn end_remove_rows(self: Pin<&mut App>);
+        #[inherit]
+        #[cxx_name = "beginResetModel"]
+        unsafe fn begin_reset_model(self: Pin<&mut App>);
+        #[inherit]
+        #[cxx_name = "endResetModel"]
+        unsafe fn end_reset_model(self: Pin<&mut App>);
+
+        #[inherit]
+        #[qsignal]
+        #[cxx_name = "dataChanged"]
+        fn data_changed(self: Pin<&mut App>, top_left: &QModelIndex, bottom_right: &QModelIndex, roles: &QVector_i32);
+    }
+
+    // -- API for QML --------------------------------------------------------
+    #[auto_cxx_name]
+    unsafe extern "RustQt" {
+        fn set_current_group_checked(self: Pin<&mut App>, value: i32);
+
+        /// A timer finished. `sound` is false when the timer or the global
+        /// setting has sound off.
+        #[qsignal]
+        fn timer_finished(self: Pin<&mut App>, group: QString, label: QString, sound: bool, repeating: bool);
+
+        #[qinvokable]
+        fn add_group(self: Pin<&mut App>, name: &QString, icon: &QString, accent: &QString) -> i32;
+        #[qinvokable]
+        fn edit_group(self: Pin<&mut App>, group: i32, name: &QString, icon: &QString, accent: &QString);
+        #[qinvokable]
+        fn remove_group(self: Pin<&mut App>, group: i32) -> bool;
+        #[qinvokable]
+        fn move_group(self: Pin<&mut App>, from: i32, to: i32);
+        #[qinvokable]
+        fn set_template(
+            self: Pin<&mut App>,
+            group: i32,
+            label: &QString,
+            duration_ms: f64,
+            animation: &QString,
+            repeat: bool,
+            sound: bool,
+            auto_start: bool,
+        );
+
+        /// Adds a timer to `group` from its template; returns the row.
+        #[qinvokable]
+        fn add_timer(self: Pin<&mut App>, group: i32) -> i32;
+        #[qinvokable]
+        fn add_custom_timer(
+            self: Pin<&mut App>,
+            group: i32,
+            label: &QString,
+            duration_ms: f64,
+            animation: &QString,
+            repeat: bool,
+            sound: bool,
+            start: bool,
+        ) -> i32;
+        #[qinvokable]
+        fn edit_timer(
+            self: Pin<&mut App>,
+            group: i32,
+            row: i32,
+            label: &QString,
+            duration_ms: f64,
+            animation: &QString,
+            repeat: bool,
+            sound: bool,
+        );
+        #[qinvokable]
+        fn remove_timer(self: Pin<&mut App>, group: i32, row: i32);
+        #[qinvokable]
+        fn toggle(self: Pin<&mut App>, group: i32, row: i32);
+        #[qinvokable]
+        fn reset(self: Pin<&mut App>, group: i32, row: i32);
+        #[qinvokable]
+        fn add_time(self: Pin<&mut App>, group: i32, row: i32, ms: f64);
+        #[qinvokable]
+        fn dismiss(self: Pin<&mut App>, group: i32, row: i32);
+        /// Starts every idle or paused timer in the group, or pauses them all
+        /// when some are running.
+        #[qinvokable]
+        fn toggle_all(self: Pin<&mut App>, group: i32);
+        #[qinvokable]
+        fn dismiss_all(self: Pin<&mut App>);
+
+        #[qinvokable]
+        fn set_setting(self: Pin<&mut App>, key: &QString, value: &QString);
+        #[qinvokable]
+        fn save_window_size(self: Pin<&mut App>, view: &QString, width: i32, height: i32);
+
+        /// One timer as JSON (for the editor), or "null".
+        #[qinvokable]
+        fn timer_json(self: &App, group: i32, row: i32) -> QString;
+
+        /// Finishes every due timer. Called when Native.due fires.
+        #[qinvokable]
+        fn process_due(self: Pin<&mut App>);
+    }
+
+    impl cxx_qt::Initialize for App {}
+}
+
+// Roles, in the order of `role_names`.
+const ROLE_ID: i32 = 0x0100;
+const ROLE_LABEL: i32 = 0x0101;
+const ROLE_DURATION: i32 = 0x0102;
+const ROLE_STATE: i32 = 0x0103;
+const ROLE_END: i32 = 0x0104;
+const ROLE_REMAINING: i32 = 0x0105;
+const ROLE_ANIM_KIND: i32 = 0x0106;
+const ROLE_START_SERIAL: i32 = 0x0107;
+const ROLE_REPEAT: i32 = 0x0108;
+const ROLE_ANIMATION: i32 = 0x0109;
+const ROLE_SOUND: i32 = 0x010A;
+const ROLE_FINISHED_AT: i32 = 0x010B;
+
+pub struct AppRust {
+    current_group: i32,
+    groups_json: QString,
+    settings_json: QString,
+    featured_json: QString,
+    next_due_ms: f64,
+    running_count: i32,
+    active_count: i32,
+    state: State,
+    path: PathBuf,
+}
+
+impl Default for AppRust {
+    fn default() -> Self {
+        AppRust {
+            current_group: 0,
+            groups_json: QString::default(),
+            settings_json: QString::default(),
+            featured_json: QString::default(),
+            next_due_ms: 0.0,
+            running_count: 0,
+            active_count: 0,
+            state: State::default(),
+            path: store::default_path(),
+        }
+    }
+}
+
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn idx(v: i32) -> usize {
+    if v < 0 {
+        usize::MAX
+    } else {
+        v as usize
+    }
+}
+
+fn qs(s: &str) -> QString {
+    QString::from(s)
+}
+
+impl cxx_qt::Initialize for qobject::App {
+    fn initialize(mut self: Pin<&mut Self>) {
+        let path = self.path.clone();
+        let mut state = store::load(&path);
+        // Timers that ran out while Vaemur was closed finish now, quietly
+        // marked as finished; the UI still shows them so nothing is missed.
+        let (_changed, finished) = state.process_due(now_ms());
+        let current = state.current_group as i32;
+        {
+            let mut rust = self.as_mut().rust_mut();
+            rust.state = state;
+            rust.current_group = current;
+        }
+        self.as_mut().refresh(true);
+        if !finished.is_empty() {
+            self.as_mut().persist();
+        }
+    }
+}
+
+impl qobject::App {
+    // -- model --------------------------------------------------------------
+
+    fn current(&self) -> usize {
+        self.state.current_group
+    }
+
+    pub fn row_count(&self, _parent: &QModelIndex) -> i32 {
+        self.state
+            .groups
+            .get(self.current())
+            .map(|g| g.timers.len() as i32)
+            .unwrap_or(0)
+    }
+
+    pub fn data(&self, index: &QModelIndex, role: i32) -> QVariant {
+        let Some(t) = self.state.timer(self.current(), idx(index.row())) else {
+            return QVariant::default();
+        };
+        let (end, remaining, finished_at) = match t.state {
+            TimerState::Idle => (0, t.duration_ms, 0),
+            TimerState::Running { end_ms } => (end_ms, 0, 0),
+            TimerState::Paused { remaining_ms } => (0, remaining_ms, 0),
+            TimerState::Finished { at_ms } => (0, 0, at_ms),
+        };
+        match role {
+            ROLE_ID => QVariant::from(&(t.id as i32)),
+            ROLE_LABEL => QVariant::from(&qs(&t.label)),
+            ROLE_DURATION => QVariant::from(&(t.duration_ms as f64)),
+            ROLE_STATE => QVariant::from(&t.state.code()),
+            ROLE_END => QVariant::from(&(end as f64)),
+            ROLE_REMAINING => QVariant::from(&(remaining as f64)),
+            ROLE_ANIM_KIND => QVariant::from(&qs(t.last_anim.map(|k| k.name()).unwrap_or(""))),
+            ROLE_START_SERIAL => QVariant::from(&(t.start_serial as i32)),
+            ROLE_REPEAT => QVariant::from(&t.repeat),
+            ROLE_ANIMATION => QVariant::from(&qs(t.animation.name())),
+            ROLE_SOUND => QVariant::from(&t.sound),
+            ROLE_FINISHED_AT => QVariant::from(&(finished_at as f64)),
+            _ => QVariant::default(),
+        }
+    }
+
+    pub fn role_names(&self) -> QHash<QHashPair_i32_QByteArray> {
+        let mut roles = QHash::<QHashPair_i32_QByteArray>::default();
+        for (role, name) in [
+            (ROLE_ID, "timerId"),
+            (ROLE_LABEL, "label"),
+            (ROLE_DURATION, "durationMs"),
+            (ROLE_STATE, "timerState"),
+            (ROLE_END, "endMs"),
+            (ROLE_REMAINING, "remainingMs"),
+            (ROLE_ANIM_KIND, "animKind"),
+            (ROLE_START_SERIAL, "startSerial"),
+            (ROLE_REPEAT, "repeat"),
+            (ROLE_ANIMATION, "animation"),
+            (ROLE_SOUND, "sound"),
+            (ROLE_FINISHED_AT, "finishedAt"),
+        ] {
+            roles.insert(role, QByteArray::from(name));
+        }
+        roles
+    }
+
+    fn row_changed(mut self: Pin<&mut Self>, group: usize, row: usize) {
+        if group != self.current() {
+            return;
+        }
+        let i = self.index(row as i32, 0, &QModelIndex::default());
+        self.as_mut().data_changed(&i, &i, &QVector::<i32>::default());
+    }
+
+    fn reset_model(mut self: Pin<&mut Self>, f: impl FnOnce(&mut State)) {
+        unsafe { self.as_mut().begin_reset_model() };
+        f(&mut self.as_mut().rust_mut().state);
+        unsafe { self.as_mut().end_reset_model() };
+    }
+
+    // -- derived properties ------------------------------------------------
+
+    /// Recomputes the JSON and summary properties after any change.
+    fn refresh(mut self: Pin<&mut Self>, settings_too: bool) {
+        let now = now_ms();
+        let state = &self.state;
+        let groups: Vec<serde_json::Value> = state
+            .groups
+            .iter()
+            .map(|g| {
+                let running = g
+                    .timers
+                    .iter()
+                    .filter(|t| matches!(t.state, TimerState::Running { .. }))
+                    .count();
+                let finished = g
+                    .timers
+                    .iter()
+                    .filter(|t| matches!(t.state, TimerState::Finished { .. }))
+                    .count();
+                serde_json::json!({
+                    "id": g.id,
+                    "name": g.name,
+                    "icon": g.icon,
+                    "accent": g.accent,
+                    "count": g.timers.len(),
+                    "running": running,
+                    "finished": finished,
+                    "template": g.template,
+                })
+            })
+            .collect();
+        let groups_json = qs(&serde_json::Value::Array(groups).to_string());
+
+        let featured = match state.featured() {
+            Some((gi, ti)) => {
+                let g = &state.groups[gi];
+                let t = &g.timers[ti];
+                let end = match t.state {
+                    TimerState::Running { end_ms } => end_ms,
+                    _ => 0,
+                };
+                serde_json::json!({
+                    "group": gi,
+                    "row": ti,
+                    "groupName": g.name,
+                    "accent": g.accent,
+                    "icon": g.icon,
+                    "label": t.label,
+                    "state": t.state.code(),
+                    "endMs": end,
+                    "remainingMs": t.remaining_at(now),
+                    "durationMs": t.duration_ms,
+                    "id": t.id,
+                    "startSerial": t.start_serial,
+                    "animKind": t.last_anim.map(|k| k.name()).unwrap_or(""),
+                })
+            }
+            None => serde_json::Value::Null,
+        };
+        let featured_json = qs(&featured.to_string());
+        let next_due = state.next_due().map(|v| v as f64).unwrap_or(0.0);
+        let running = state.count_state(1) as i32;
+        let active = (state.count_state(1) + state.count_state(2) + state.count_state(3)) as i32;
+        let settings_json = settings_too
+            .then(|| qs(&serde_json::to_string(&state.settings).unwrap_or_default()));
+        let current = state.current_group as i32;
+
+        let mut rust = self.as_mut().rust_mut();
+        let groups_changed = rust.groups_json != groups_json;
+        let featured_changed = rust.featured_json != featured_json;
+        let due_changed = rust.next_due_ms != next_due;
+        let running_changed = rust.running_count != running;
+        let active_changed = rust.active_count != active;
+        let current_changed = rust.current_group != current;
+        let settings_changed = settings_json
+            .as_ref()
+            .is_some_and(|s| *s != rust.settings_json);
+        rust.groups_json = groups_json;
+        rust.featured_json = featured_json;
+        rust.next_due_ms = next_due;
+        rust.running_count = running;
+        rust.active_count = active;
+        rust.current_group = current;
+        if let Some(s) = settings_json {
+            rust.settings_json = s;
+        }
+
+        if groups_changed {
+            self.as_mut().groups_json_changed();
+        }
+        if featured_changed {
+            self.as_mut().featured_json_changed();
+        }
+        if due_changed {
+            self.as_mut().next_due_ms_changed();
+        }
+        if running_changed {
+            self.as_mut().running_count_changed();
+        }
+        if active_changed {
+            self.as_mut().active_count_changed();
+        }
+        if current_changed {
+            self.as_mut().current_group_changed();
+        }
+        if settings_changed {
+            self.as_mut().settings_json_changed();
+        }
+    }
+
+    fn persist(&self) {
+        if let Err(e) = store::save(&self.path, &self.state) {
+            eprintln!("vaemur: could not save {}: {e}", self.path.display());
+        }
+    }
+
+    /// Common tail of every timer action.
+    fn after_timer_change(mut self: Pin<&mut Self>, group: usize, row: usize) {
+        self.as_mut().row_changed(group, row);
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    // -- groups -------------------------------------------------------------
+
+    pub fn set_current_group_checked(mut self: Pin<&mut Self>, value: i32) {
+        let target = idx(value);
+        if target >= self.state.groups.len() || target == self.current() {
+            return;
+        }
+        self.as_mut().reset_model(|s| s.current_group = target);
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    pub fn add_group(mut self: Pin<&mut Self>, name: &QString, icon: &QString, accent: &QString) -> i32 {
+        let g = self
+            .as_mut()
+            .rust_mut()
+            .state
+            .add_group(&name.to_string(), &icon.to_string(), &accent.to_string());
+        self.as_mut().refresh(false);
+        self.persist();
+        g as i32
+    }
+
+    pub fn edit_group(mut self: Pin<&mut Self>, group: i32, name: &QString, icon: &QString, accent: &QString) {
+        {
+            let mut rust = self.as_mut().rust_mut();
+            let Some(g) = rust.state.groups.get_mut(idx(group)) else {
+                return;
+            };
+            g.name = name.to_string().trim().to_owned();
+            g.icon = icon.to_string();
+            g.accent = accent.to_string();
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    pub fn remove_group(mut self: Pin<&mut Self>, group: i32) -> bool {
+        let g = idx(group);
+        if g >= self.state.groups.len() || self.state.groups.len() <= 1 {
+            return false;
+        }
+        self.as_mut().reset_model(|s| {
+            s.remove_group(g);
+        });
+        self.as_mut().refresh(false);
+        self.persist();
+        true
+    }
+
+    pub fn move_group(mut self: Pin<&mut Self>, from: i32, to: i32) {
+        // The current group keeps its timers, so the model rows are unchanged.
+        if self.as_mut().rust_mut().state.move_group(idx(from), idx(to)) {
+            self.as_mut().refresh(false);
+            self.persist();
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_template(
+        mut self: Pin<&mut Self>,
+        group: i32,
+        label: &QString,
+        duration_ms: f64,
+        animation: &QString,
+        repeat: bool,
+        sound: bool,
+        auto_start: bool,
+    ) {
+        {
+            let mut rust = self.as_mut().rust_mut();
+            let Some(g) = rust.state.groups.get_mut(idx(group)) else {
+                return;
+            };
+            g.template.label = label.to_string().trim().to_owned();
+            g.template.duration_ms = (duration_ms as i64).clamp(1000, crate::model::MAX_DURATION_MS);
+            g.template.animation = AnimChoice::parse(&animation.to_string());
+            g.template.repeat = repeat;
+            g.template.sound = sound;
+            g.template.auto_start = auto_start;
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    // -- timers -------------------------------------------------------------
+
+    fn insert_row_with(mut self: Pin<&mut Self>, group: usize, f: impl FnOnce(&mut State) -> Option<usize>) -> i32 {
+        let is_current = group == self.current();
+        let row = self.state.groups.get(group).map(|g| g.timers.len()).unwrap_or(0) as i32;
+        if is_current {
+            unsafe { self.as_mut().begin_insert_rows(&QModelIndex::default(), row, row) };
+        }
+        let added = f(&mut self.as_mut().rust_mut().state);
+        if is_current {
+            unsafe { self.as_mut().end_insert_rows() };
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+        added.map(|v| v as i32).unwrap_or(-1)
+    }
+
+    pub fn add_timer(self: Pin<&mut Self>, group: i32) -> i32 {
+        let g = idx(group);
+        if g >= self.state.groups.len() {
+            return -1;
+        }
+        let now = now_ms();
+        self.insert_row_with(g, |s| s.add_from_template(g, now))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_custom_timer(
+        self: Pin<&mut Self>,
+        group: i32,
+        label: &QString,
+        duration_ms: f64,
+        animation: &QString,
+        repeat: bool,
+        sound: bool,
+        start: bool,
+    ) -> i32 {
+        let g = idx(group);
+        if g >= self.state.groups.len() {
+            return -1;
+        }
+        let label = label.to_string();
+        let anim = AnimChoice::parse(&animation.to_string());
+        let now = now_ms();
+        self.insert_row_with(g, |s| {
+            let t = s.add_timer(g, &label, duration_ms as i64, anim, repeat, sound)?;
+            if start {
+                s.start(g, t, now);
+            }
+            Some(t)
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn edit_timer(
+        mut self: Pin<&mut Self>,
+        group: i32,
+        row: i32,
+        label: &QString,
+        duration_ms: f64,
+        animation: &QString,
+        repeat: bool,
+        sound: bool,
+    ) {
+        let (g, t) = (idx(group), idx(row));
+        let anim = AnimChoice::parse(&animation.to_string());
+        if self
+            .as_mut()
+            .rust_mut()
+            .state
+            .edit_timer(g, t, &label.to_string(), duration_ms as i64, anim, repeat, sound)
+        {
+            self.after_timer_change(g, t);
+        }
+    }
+
+    pub fn remove_timer(mut self: Pin<&mut Self>, group: i32, row: i32) {
+        let (g, t) = (idx(group), idx(row));
+        if self.state.timer(g, t).is_none() {
+            return;
+        }
+        let is_current = g == self.current();
+        if is_current {
+            unsafe { self.as_mut().begin_remove_rows(&QModelIndex::default(), row, row) };
+        }
+        self.as_mut().rust_mut().state.remove_timer(g, t);
+        if is_current {
+            unsafe { self.as_mut().end_remove_rows() };
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    fn timer_action(mut self: Pin<&mut Self>, group: i32, row: i32, f: impl FnOnce(&mut State, usize, usize, i64) -> bool) {
+        let (g, t) = (idx(group), idx(row));
+        let now = now_ms();
+        if f(&mut self.as_mut().rust_mut().state, g, t, now) {
+            self.after_timer_change(g, t);
+        }
+    }
+
+    pub fn toggle(self: Pin<&mut Self>, group: i32, row: i32) {
+        self.timer_action(group, row, |s, g, t, now| s.toggle(g, t, now));
+    }
+
+    pub fn reset(self: Pin<&mut Self>, group: i32, row: i32) {
+        self.timer_action(group, row, |s, g, t, _| s.reset(g, t));
+    }
+
+    pub fn add_time(self: Pin<&mut Self>, group: i32, row: i32, ms: f64) {
+        self.timer_action(group, row, |s, g, t, now| s.add_time(g, t, ms as i64, now));
+    }
+
+    pub fn dismiss(self: Pin<&mut Self>, group: i32, row: i32) {
+        self.timer_action(group, row, |s, g, t, _| s.dismiss(g, t));
+    }
+
+    pub fn toggle_all(mut self: Pin<&mut Self>, group: i32) {
+        let g = idx(group);
+        let Some(count) = self.state.groups.get(g).map(|g| g.timers.len()) else {
+            return;
+        };
+        let now = now_ms();
+        let any_running = self.state.groups[g]
+            .timers
+            .iter()
+            .any(|t| matches!(t.state, TimerState::Running { .. }));
+        let mut changed = Vec::new();
+        {
+            let mut rust = self.as_mut().rust_mut();
+            for t in 0..count {
+                let state = rust.state.groups[g].timers[t].state;
+                let did = match (any_running, state) {
+                    (true, TimerState::Running { .. }) => rust.state.pause(g, t, now),
+                    (false, TimerState::Idle | TimerState::Paused { .. }) => rust.state.start(g, t, now),
+                    _ => false,
+                };
+                if did {
+                    changed.push(t);
+                }
+            }
+        }
+        if changed.is_empty() {
+            return;
+        }
+        for t in changed {
+            self.as_mut().row_changed(g, t);
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    pub fn dismiss_all(mut self: Pin<&mut Self>) {
+        let mut changed = Vec::new();
+        {
+            let mut rust = self.as_mut().rust_mut();
+            for g in 0..rust.state.groups.len() {
+                for t in 0..rust.state.groups[g].timers.len() {
+                    if rust.state.dismiss(g, t) {
+                        changed.push((g, t));
+                    }
+                }
+            }
+        }
+        if changed.is_empty() {
+            return;
+        }
+        for (g, t) in changed {
+            self.as_mut().row_changed(g, t);
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    // -- settings -----------------------------------------------------------
+
+    pub fn set_setting(mut self: Pin<&mut Self>, key: &QString, value: &QString) {
+        let key = key.to_string();
+        let value = value.to_string();
+        let truthy = value == "true";
+        {
+            let mut rust = self.as_mut().rust_mut();
+            let s = &mut rust.state.settings;
+            match key.as_str() {
+                "animation" => {
+                    let c = AnimChoice::parse(&value);
+                    s.animation = if c == AnimChoice::Inherit { AnimChoice::Random } else { c };
+                }
+                "view" if matches!(value.as_str(), "mini" | "compact" | "regular" | "focus") => s.view = value,
+                "card_size" => s.card_size = value.parse::<u8>().unwrap_or(1).min(2),
+                "show_in_taskbar" => s.show_in_taskbar = truthy,
+                "keep_above_mini" => s.keep_above_mini = truthy,
+                "smooth_ring" => s.smooth_ring = truthy,
+                "sound" => s.sound = truthy,
+                "notify" => s.notify = truthy,
+                "reduce_motion" => s.reduce_motion = truthy,
+                _ => {
+                    eprintln!("vaemur: unknown setting {key}");
+                    return;
+                }
+            }
+        }
+        self.as_mut().refresh(true);
+        self.persist();
+    }
+
+    pub fn save_window_size(mut self: Pin<&mut Self>, view: &QString, width: i32, height: i32) {
+        if width < 100 || height < 40 {
+            return;
+        }
+        let view = view.to_string();
+        {
+            let mut rust = self.as_mut().rust_mut();
+            if rust.state.settings.sizes.get(&view) == Some(&[width, height]) {
+                return;
+            }
+            rust.state.settings.sizes.insert(view, [width, height]);
+        }
+        self.as_mut().refresh(true);
+        self.persist();
+    }
+
+    pub fn timer_json(&self, group: i32, row: i32) -> QString {
+        match self.state.timer(idx(group), idx(row)) {
+            Some(t) => qs(&serde_json::json!({
+                "label": t.label,
+                "durationMs": t.duration_ms,
+                "animation": t.animation.name(),
+                "repeat": t.repeat,
+                "sound": t.sound,
+                "state": t.state.code(),
+            })
+            .to_string()),
+            None => qs("null"),
+        }
+    }
+
+    // -- time ---------------------------------------------------------------
+
+    pub fn process_due(mut self: Pin<&mut Self>) {
+        let now = now_ms();
+        let (changed, finished) = self.as_mut().rust_mut().state.process_due(now);
+        if changed.is_empty() {
+            // Still refresh: after a clock change the next deadline may move.
+            self.as_mut().refresh(false);
+            return;
+        }
+        for (g, t) in changed {
+            self.as_mut().row_changed(g, t);
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+        let global_sound = self.state.settings.sound;
+        for f in finished {
+            self.as_mut()
+                .timer_finished(qs(&f.group), qs(&f.label), f.sound && global_sound, f.repeating);
+        }
+    }
+}

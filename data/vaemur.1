@@ -1,0 +1,33 @@
+.TH VAEMUR 1 "December 2026" "vaemur 0.1.0" "User Commands"
+.SH NAME
+vaemur \- light, elegant timers for KDE Plasma
+.SH SYNOPSIS
+.B vaemur
+[\fB\-\-view\fR \fImini\fR|\fIcompact\fR|\fIregular\fR|\fIfocus\fR]
+[\fB\-\-hidden\fR]
+.SH DESCRIPTION
+Vaemur keeps countdown timers in groups, each with a template for new
+timers, and plays a start animation when a timer starts. Closing the window
+keeps running timers going in a small background process with a tray icon;
+running
+.B vaemur
+again brings the window back.
+.SH OPTIONS
+.TP
+.BR \-\-view " " \fImode\fR
+Open in the given view: mini, compact, regular or focus.
+.TP
+.B \-\-hidden
+Start in background mode without a window.
+.TP
+.BR \-v ", " \-\-version
+Print the version.
+.TP
+.BR \-h ", " \-\-help
+Print a short help.
+.SH FILES
+.TP
+.I ~/.config/vaemur/state.json
+Groups, templates, timers and settings.
+.SH LICENSE
+MIT.

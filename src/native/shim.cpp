@@ -1,0 +1,551 @@
+#include "vaemur/src/native/shim.h"
+#include "tray.h"
+#include "vaemur/src/native.cxx.h"
+
+#include <QtCore/QCoreApplication>
+#include <QtCore/QDateTime>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QLocale>
+#include <QtCore/QProcess>
+#include <QtCore/QSocketNotifier>
+#include <QtCore/QStandardPaths>
+#include <QtCore/QVariantMap>
+#include <QtCore/QtEndian>
+#include <QtDBus/QDBusConnection>
+#include <QtDBus/QDBusConnectionInterface>
+#include <QtDBus/QDBusMessage>
+#include <QtDBus/QDBusMetaType>
+#include <QtDBus/QDBusPendingCallWatcher>
+#include <QtDBus/QDBusPendingReply>
+#include <QtDBus/QDBusServiceWatcher>
+#include <QtGui/QImage>
+#include <QtQuick/QQuickWindow>
+
+#include <cerrno>
+#include <cstdint>
+#include <cstring>
+#include <ctime>
+#include <malloc.h>
+#include <sys/timerfd.h>
+#include <unistd.h>
+#include <vector>
+
+namespace {
+const QString kService = QStringLiteral("io.github.budsft.vaemur");
+const QString kAppIcon = QStringLiteral("io.github.budsft.vaemur");
+const QString kLogo = QStringLiteral(":/qt/qml/io/github/budsft/vaemur/assets/icons/vaemur.png");
+const QString kChime = QStringLiteral(":/qt/qml/io/github/budsft/vaemur/assets/chime.wav");
+QString g_startView;
+bool g_ownsService = false;
+
+QString fromRust(const rust::String &s)
+{
+    return QString::fromUtf8(s.data(), static_cast<qsizetype>(s.size()));
+}
+}
+
+// ===========================================================================
+// Integration (shared by the UI and background modes)
+// ===========================================================================
+
+Integration::Integration(QObject *parent)
+    : QObject(parent)
+{
+    m_timerFd = ::timerfd_create(CLOCK_REALTIME, TFD_NONBLOCK | TFD_CLOEXEC);
+    if (m_timerFd >= 0) {
+        m_dueNotifier = new QSocketNotifier(m_timerFd, QSocketNotifier::Read, this);
+        connect(m_dueNotifier, &QSocketNotifier::activated, this, [this] {
+            uint64_t expirations = 0;
+            // ECANCELED means the wall clock jumped (manual change, NTP
+            // step): that is a reason to re-check too.
+            while (::read(m_timerFd, &expirations, sizeof expirations) < 0 && errno == EINTR) {
+            }
+            Q_EMIT due();
+        });
+    }
+
+    auto bus = QDBusConnection::sessionBus();
+    if (g_ownsService)
+        bus.registerObject(QStringLiteral("/"), this, QDBusConnection::ExportScriptableSlots);
+    const QString fdo = QStringLiteral("org.freedesktop.Notifications");
+    const QString path = QStringLiteral("/org/freedesktop/Notifications");
+    bus.connect(fdo, path, fdo, QStringLiteral("ActionInvoked"), this,
+                SLOT(onNotificationAction(uint, QString)));
+    bus.connect(fdo, path, fdo, QStringLiteral("ActivationToken"), this,
+                SLOT(onActivationToken(uint, QString)));
+}
+
+Integration::~Integration()
+{
+    if (m_timerFd >= 0)
+        ::close(m_timerFd);
+}
+
+void Integration::armDue(double epochMs)
+{
+    if (m_timerFd < 0)
+        return;
+    itimerspec spec{};
+    if (epochMs > 0) {
+        const auto ms = static_cast<int64_t>(epochMs);
+        spec.it_value.tv_sec = ms / 1000;
+        spec.it_value.tv_nsec = (ms % 1000) * 1000000;
+        if (spec.it_value.tv_sec == 0 && spec.it_value.tv_nsec == 0)
+            spec.it_value.tv_nsec = 1; // zero would disarm
+    }
+    ::timerfd_settime(m_timerFd, TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &spec, nullptr);
+}
+
+void Integration::notify(const QString &summary, const QString &body)
+{
+    QDBusMessage msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("/org/freedesktop/Notifications"),
+        QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("Notify"));
+    QVariantMap hints;
+    hints.insert(QStringLiteral("desktop-entry"), kService);
+    hints.insert(QStringLiteral("urgency"), QVariant::fromValue<uchar>(1));
+    hints.insert(QStringLiteral("category"), QStringLiteral("x-kde.timer"));
+    msg << QStringLiteral("Vaemur") << uint(0) << kAppIcon << summary << body
+        << QStringList{QStringLiteral("default"), QStringLiteral("Show")} << hints << int(-1);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        QDBusPendingReply<uint> reply = *w;
+        if (reply.isValid())
+            m_notificationIds.insert(reply.value());
+        w->deleteLater();
+    });
+}
+
+void Integration::playChime()
+{
+    m_chimesLeft = 2;
+    playChimeOnce();
+}
+
+void Integration::playChimeOnce()
+{
+    if (m_chimesLeft-- <= 0)
+        return;
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    const QString file = QDir(dir.isEmpty() ? QDir::tempPath() : dir).filePath(QStringLiteral("vaemur-chime.wav"));
+    if (!QFile::exists(file)) {
+        QFile::copy(kChime, file);
+        QFile::setPermissions(file, QFile::ReadOwner | QFile::WriteOwner);
+    }
+    for (const char *player : {"pw-play", "paplay", "aplay"}) {
+        const QString exe = QStandardPaths::findExecutable(QString::fromLatin1(player));
+        if (exe.isEmpty())
+            continue;
+        auto *proc = new QProcess(this);
+        connect(proc, &QProcess::finished, this, [this, proc] {
+            proc->deleteLater();
+            playChimeOnce();
+        });
+        connect(proc, &QProcess::errorOccurred, proc, &QObject::deleteLater);
+        proc->start(exe, {file});
+        return;
+    }
+}
+
+void Integration::onActivationToken(uint id, const QString &token)
+{
+    if (m_notificationIds.contains(id))
+        qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+}
+
+void Integration::onNotificationAction(uint id, const QString &action)
+{
+    if (!m_notificationIds.remove(id))
+        return;
+    if (action == QLatin1String("default"))
+        Q_EMIT activateRequested();
+}
+
+void Integration::Activate(const QString &activationToken)
+{
+    if (!activationToken.isEmpty())
+        qputenv("XDG_ACTIVATION_TOKEN", activationToken.toUtf8());
+    Q_EMIT activateRequested();
+}
+
+bool Integration::trayVisible() const
+{
+    return m_tray && m_tray->isVisible();
+}
+
+void Integration::setTrayVisible(bool visible)
+{
+    if (visible == trayVisible())
+        return;
+    if (!m_tray) {
+        m_tray = new StatusNotifierItem(this);
+        m_tray->setToolTip(m_trayToolTip);
+        connect(m_tray, &StatusNotifierItem::activated, this, &Integration::trayActivated);
+    }
+    m_tray->setVisible(visible);
+    Q_EMIT trayVisibleChanged();
+}
+
+void Integration::setTrayToolTip(const QString &text)
+{
+    if (text == m_trayToolTip)
+        return;
+    m_trayToolTip = text;
+    if (m_tray)
+        m_tray->setToolTip(text);
+    Q_EMIT trayToolTipChanged();
+}
+
+void Integration::execSelf(const QStringList &args)
+{
+    // Hand the single-instance name over cleanly; the new image claims it.
+    auto bus = QDBusConnection::sessionBus();
+    setTrayVisible(false);
+    if (g_ownsService)
+        bus.unregisterService(kService);
+
+    const QByteArray exe = QFile::encodeName(QCoreApplication::applicationFilePath());
+    std::vector<QByteArray> storage{exe};
+    for (const QString &a : args)
+        storage.push_back(a.toLocal8Bit());
+    std::vector<char *> argv;
+    for (QByteArray &b : storage)
+        argv.push_back(b.data());
+    argv.push_back(nullptr);
+    ::execv(exe.constData(), argv.data());
+
+    // Still here: exec failed. Keep running as we are.
+    qWarning("vaemur: could not restart itself: %s", std::strerror(errno));
+    if (g_ownsService)
+        bus.registerService(kService);
+}
+
+// ===========================================================================
+// Native (UI mode)
+// ===========================================================================
+
+Native::Native(QObject *parent)
+    : Integration(parent)
+{
+}
+
+QString Native::startView() const
+{
+    return g_startView;
+}
+
+QString Native::devCapture() const
+{
+    return QString::fromUtf8(qgetenv("VAEMUR_CAPTURE"));
+}
+
+void Native::applyWindowState(bool skipTaskbar, bool keepAbove)
+{
+    // On Wayland a client can't ask for these itself, but KWin scripts can
+    // set them. A one-shot script is loaded, run and unloaded again.
+    auto bus = QDBusConnection::sessionBus();
+    const QString kwin = QStringLiteral("org.kde.KWin");
+    if (!bus.interface() || !bus.interface()->isServiceRegistered(kwin))
+        return;
+
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    const QString file = QDir(dir.isEmpty() ? QDir::tempPath() : dir)
+                             .filePath(QStringLiteral("vaemur-window-%1.js").arg(QCoreApplication::applicationPid()));
+    const QString script = QStringLiteral(
+        "for (const w of workspace.windowList()) {\n"
+        "  if (w.pid === %1 && w.normalWindow) {\n"
+        "    w.skipTaskbar = %2; w.skipPager = %2; w.keepAbove = %3;\n"
+        "  }\n"
+        "}\n")
+        .arg(QCoreApplication::applicationPid())
+        .arg(skipTaskbar ? QStringLiteral("true") : QStringLiteral("false"))
+        .arg(keepAbove ? QStringLiteral("true") : QStringLiteral("false"));
+    {
+        QFile f(file);
+        if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            return;
+        f.write(script.toUtf8());
+    }
+
+    const QString plugin = QStringLiteral("vaemur-window-state");
+    const QString scripting = QStringLiteral("org.kde.kwin.Scripting");
+    auto unload = QDBusMessage::createMethodCall(kwin, QStringLiteral("/Scripting"), scripting,
+                                                 QStringLiteral("unloadScript"));
+    unload << plugin;
+    bus.call(unload, QDBus::Block, 500);
+
+    auto load = QDBusMessage::createMethodCall(kwin, QStringLiteral("/Scripting"), scripting,
+                                               QStringLiteral("loadScript"));
+    load << file << plugin;
+    const QDBusMessage reply = bus.call(load, QDBus::Block, 1000);
+    if (reply.type() == QDBusMessage::ReplyMessage && !reply.arguments().isEmpty()) {
+        const int id = reply.arguments().constFirst().toInt();
+        if (id >= 0) {
+            auto run = QDBusMessage::createMethodCall(kwin, QStringLiteral("/Scripting/Script%1").arg(id),
+                                                      QStringLiteral("org.kde.kwin.Script"), QStringLiteral("run"));
+            bus.call(run, QDBus::Block, 1000);
+        }
+    }
+    bus.call(unload, QDBus::Block, 500);
+    QFile::remove(file);
+}
+
+void Native::configureWindow(QObject *window)
+{
+    if (auto *w = qobject_cast<QQuickWindow *>(window)) {
+        w->setPersistentGraphics(false);
+        w->setPersistentSceneGraph(false);
+    }
+}
+
+void Native::releaseMemory(QObject *window)
+{
+    if (auto *w = qobject_cast<QQuickWindow *>(window))
+        w->releaseResources();
+    ::malloc_trim(0);
+}
+
+void Native::enterBackground()
+{
+    execSelf({QStringLiteral("--background")});
+}
+
+bool vaemurNativeInit(const QString &startView)
+{
+    auto bus = QDBusConnection::sessionBus();
+    if (bus.isConnected()) {
+        if (!bus.registerService(kService)) {
+            // Another Vaemur owns the name: ask it to show itself, then leave.
+            auto msg = QDBusMessage::createMethodCall(kService, QStringLiteral("/"), kService,
+                                                      QStringLiteral("Activate"));
+            msg << QString::fromUtf8(qgetenv("XDG_ACTIVATION_TOKEN"));
+            bus.call(msg, QDBus::Block, 3000);
+            return false;
+        }
+        g_ownsService = true;
+    }
+    g_startView = startView;
+    return true;
+}
+
+// ===========================================================================
+// Background mode
+// ===========================================================================
+
+Background::Background(QObject *parent)
+    : Integration(parent)
+{
+    m_idleQuit.setSingleShot(true);
+    connect(&m_idleQuit, &QTimer::timeout, qApp, &QCoreApplication::quit);
+    connect(this, &Integration::due, this, &Background::processDue);
+    connect(this, &Integration::activateRequested, this, &Background::openWindow);
+    connect(this, &Integration::trayActivated, this, &Background::openWindow);
+    processDue();
+}
+
+void Background::processDue()
+{
+    const rust::Vec<rust::String> finished = bg_process_due();
+    bool chime = false;
+    for (const rust::String &line : finished) {
+        // summary \t body \t sound \t notify
+        const QStringList parts = fromRust(line).split(QLatin1Char('\t'));
+        if (parts.size() < 4)
+            continue;
+        if (parts[3] == QLatin1String("1"))
+            notify(parts[0], parts[1]);
+        chime = chime || parts[2] == QLatin1String("1");
+    }
+    if (chime)
+        playChime();
+
+    armDue(bg_next_due());
+    const int running = bg_running_count();
+    const QStringList featured = fromRust(bg_featured()).split(QLatin1Char('\t'));
+    if (featured.size() >= 2) {
+        const QString at = QLocale().toString(QDateTime::fromMSecsSinceEpoch(featured[1].toLongLong()).time(),
+                                              QLocale::ShortFormat);
+        QString tip = QStringLiteral("%1 ends at %2").arg(featured[0], at);
+        if (running > 1)
+            tip += QStringLiteral(" · %1 running").arg(running);
+        setTrayToolTip(tip);
+    }
+    setTrayVisible(running > 0);
+
+    if (running > 0) {
+        m_idleQuit.stop();
+    } else if (!m_idleQuit.isActive() || !finished.empty()) {
+        // Linger after a finish so the notification's "Show" still works.
+        m_idleQuit.start(finished.empty() ? 1500 : 120000);
+    }
+}
+
+void Background::openWindow()
+{
+    execSelf({});
+}
+
+int vaemurRunBackground()
+{
+    auto bus = QDBusConnection::sessionBus();
+    if (bus.isConnected()) {
+        if (!bus.registerService(kService))
+            return 0; // a window (or another background) is already up
+        g_ownsService = true;
+    }
+    Background background;
+    return QCoreApplication::exec();
+}
+
+// ===========================================================================
+// StatusNotifierItem
+// ===========================================================================
+
+QDBusArgument &operator<<(QDBusArgument &arg, const SniPixmap &p)
+{
+    arg.beginStructure();
+    arg << p.width << p.height << p.bytes;
+    arg.endStructure();
+    return arg;
+}
+
+const QDBusArgument &operator>>(const QDBusArgument &arg, SniPixmap &p)
+{
+    arg.beginStructure();
+    arg >> p.width >> p.height >> p.bytes;
+    arg.endStructure();
+    return arg;
+}
+
+QDBusArgument &operator<<(QDBusArgument &arg, const SniToolTip &t)
+{
+    arg.beginStructure();
+    arg << t.iconName << t.image << t.title << t.text;
+    arg.endStructure();
+    return arg;
+}
+
+const QDBusArgument &operator>>(const QDBusArgument &arg, SniToolTip &t)
+{
+    arg.beginStructure();
+    arg >> t.iconName >> t.image >> t.title >> t.text;
+    arg.endStructure();
+    return arg;
+}
+
+static SniPixmap toSniPixmap(const QImage &source, int size)
+{
+    const QImage img = source.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+                           .convertToFormat(QImage::Format_ARGB32);
+    SniPixmap p;
+    p.width = img.width();
+    p.height = img.height();
+    p.bytes.resize(img.width() * img.height() * 4);
+    auto *out = reinterpret_cast<uint32_t *>(p.bytes.data());
+    for (int y = 0; y < img.height(); ++y) {
+        const auto *line = reinterpret_cast<const uint32_t *>(img.constScanLine(y));
+        for (int x = 0; x < img.width(); ++x)
+            *out++ = qToBigEndian(line[x]);
+    }
+    return p;
+}
+
+StatusNotifierItem::StatusNotifierItem(QObject *parent)
+    : QObject(parent)
+{
+    qDBusRegisterMetaType<SniPixmap>();
+    qDBusRegisterMetaType<SniPixmapList>();
+    qDBusRegisterMetaType<SniToolTip>();
+
+    const QImage logo(kLogo);
+    if (!logo.isNull()) {
+        for (int size : {22, 32, 48, 64})
+            m_pixmaps.append(toSniPixmap(logo, size));
+    }
+    new SniAdaptor(this);
+    m_service = QStringLiteral("org.kde.StatusNotifierItem-%1-1").arg(QCoreApplication::applicationPid());
+
+    // Re-register whenever the tray host (plasmashell) restarts.
+    m_watcher = new QDBusServiceWatcher(QStringLiteral("org.kde.StatusNotifierWatcher"),
+                                        QDBusConnection::sessionBus(),
+                                        QDBusServiceWatcher::WatchForRegistration, this);
+    connect(m_watcher, &QDBusServiceWatcher::serviceRegistered, this, [this] {
+        if (m_visible)
+            registerWithWatcher();
+    });
+}
+
+StatusNotifierItem::~StatusNotifierItem()
+{
+    setVisible(false);
+}
+
+void StatusNotifierItem::setVisible(bool visible)
+{
+    if (visible == m_visible)
+        return;
+    m_visible = visible;
+    auto bus = QDBusConnection::sessionBus();
+    if (visible) {
+        bus.registerObject(QStringLiteral("/StatusNotifierItem"), this, QDBusConnection::ExportAdaptors);
+        bus.registerService(m_service);
+        registerWithWatcher();
+    } else {
+        bus.unregisterService(m_service);
+        bus.unregisterObject(QStringLiteral("/StatusNotifierItem"));
+    }
+}
+
+void StatusNotifierItem::registerWithWatcher()
+{
+    auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.StatusNotifierWatcher"),
+                                              QStringLiteral("/StatusNotifierWatcher"),
+                                              QStringLiteral("org.kde.StatusNotifierWatcher"),
+                                              QStringLiteral("RegisterStatusNotifierItem"));
+    msg << m_service;
+    QDBusConnection::sessionBus().asyncCall(msg);
+}
+
+void StatusNotifierItem::setToolTip(const QString &text)
+{
+    if (text == m_toolTip)
+        return;
+    m_toolTip = text;
+    if (m_visible)
+        Q_EMIT NewToolTip();
+}
+
+SniToolTip StatusNotifierItem::toolTip() const
+{
+    SniToolTip t;
+    t.title = QStringLiteral("Vaemur");
+    t.text = m_toolTip;
+    return t;
+}
+
+SniAdaptor::SniAdaptor(StatusNotifierItem *item)
+    : QDBusAbstractAdaptor(item)
+    , m_item(item)
+{
+    setAutoRelaySignals(true);
+}
+
+void SniAdaptor::Activate(int, int)
+{
+    Q_EMIT m_item->activated();
+}
+
+void SniAdaptor::SecondaryActivate(int, int)
+{
+    Q_EMIT m_item->activated();
+}
+
+void SniAdaptor::ContextMenu(int, int)
+{
+    Q_EMIT m_item->activated();
+}
+
+void SniAdaptor::Scroll(int, const QString &)
+{
+}

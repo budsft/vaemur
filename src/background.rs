@@ -1,0 +1,96 @@
+//! State for background mode: no QML, no window, just the timers. The C++
+//! controller calls these when its wall-clock timer fires.
+
+use crate::app::now_ms;
+use crate::model::{State, TimerState};
+use crate::store;
+use std::cell::RefCell;
+
+thread_local! {
+    static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+}
+
+fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> R {
+    STATE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let state = slot.get_or_insert_with(|| store::load(&store::default_path()));
+        f(state)
+    })
+}
+
+fn clean(s: &str) -> String {
+    s.replace(['\t', '\n'], " ")
+}
+
+/// Text for a finished timer's notification: (summary, body).
+pub fn finished_text(label: &str, group: &str, repeating: bool) -> (String, String) {
+    let name = if label.is_empty() { "Timer" } else { label };
+    if repeating {
+        (format!("{name} — round done"), format!("{group} · next round started"))
+    } else {
+        (format!("{name} is done"), group.to_owned())
+    }
+}
+
+pub fn bg_process_due() -> Vec<String> {
+    with_state(|s| {
+        let (changed, finished) = s.process_due(now_ms());
+        if !changed.is_empty() {
+            if let Err(e) = store::save(&store::default_path(), s) {
+                eprintln!("vaemur: could not save state: {e}");
+            }
+        }
+        let (sound, notify) = (s.settings.sound, s.settings.notify);
+        finished
+            .into_iter()
+            .map(|f| {
+                let (summary, body) = finished_text(&f.label, &f.group, f.repeating);
+                format!(
+                    "{}\t{}\t{}\t{}",
+                    clean(&summary),
+                    clean(&body),
+                    u8::from(f.sound && sound),
+                    u8::from(notify)
+                )
+            })
+            .collect()
+    })
+}
+
+pub fn bg_next_due() -> f64 {
+    with_state(|s| s.next_due().map(|v| v as f64).unwrap_or(0.0))
+}
+
+pub fn bg_running_count() -> i32 {
+    with_state(|s| s.count_state(1) as i32)
+}
+
+pub fn bg_featured() -> String {
+    with_state(|s| match s.featured() {
+        Some((g, t)) => {
+            let timer = &s.groups[g].timers[t];
+            match timer.state {
+                TimerState::Running { end_ms } => {
+                    let label = if timer.label.is_empty() { "Timer" } else { &timer.label };
+                    format!("{}\t{end_ms}", clean(label))
+                }
+                _ => String::new(),
+            }
+        }
+        None => String::new(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::finished_text;
+
+    #[test]
+    fn notification_text() {
+        assert_eq!(finished_text("Pasta", "Cooking", false), ("Pasta is done".into(), "Cooking".into()));
+        assert_eq!(
+            finished_text("", "Work", true),
+            ("Timer — round done".into(), "Work · next round started".into())
+        );
+    }
+}

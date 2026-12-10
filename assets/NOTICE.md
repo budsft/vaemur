@@ -1,0 +1,14 @@
+# Artwork and sound
+
+The Vaemur logo is based on the user's supplied sketch. The logo and Pomodoro/Breathe symbols were produced with the built-in imagegen tool on 2026-10-07. Original PNGs are in `assets/source`; distribution sizes are mechanical resizes. They are distributed with Vaemur under its MIT license.
+
+Prompts:
+- Vaemur: purple/lavender alarm clock, two upper bells and lower feet, strong V-shaped negative space, transparent background, bold geometry; preserve the structure of the supplied sketch.
+- Tomado: white monochrome tomato kitchen-timer silhouette with leaves and negative-space clock hands, transparent background, KDE Breeze-like simplicity.
+- Breathe: three rounded white wind curves, transparent background, no shading, text, or frame.
+
+The group symbols in `assets/group-icons/` (general, cooking, baking, coffee, study, reading, work, code, fitness, breathe, meditation, sleep, laundry, plants, medicine, gaming) are original monochrome 24 px SVGs drawn for Vaemur on 2026-12-10 and distributed under its MIT license. Vaemur recolors them with each group's accent. The Pomodoro group icon uses `assets/icons/tomado.png`.
+
+Action icons (play, pause, settings, ...) are resolved at runtime from the user's installed Breeze icon theme; those assets are not copied into this repository. Breeze retains its own licenses.
+
+`chime.wav` is an original synthesized two-tone decaying bell (880/1320 Hz), distributed under MIT. It is played with the system's `pw-play` (or `paplay`), so Vaemur loads no audio libraries itself. Qt and CXX-Qt retain their respective licenses; Qt is dynamically linked.

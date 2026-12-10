@@ -1,0 +1,119 @@
+import QtQuick
+import QtQuick.Window
+import org.kde.kirigami as Kirigami
+import io.github.budsft.vaemur
+
+// Ring + time + subtitle + the start-animation layer. Shared by every view.
+Item {
+    id: dial
+
+    property color accent: Ui.accent
+    property real fraction: 1
+    property bool running: false
+    property bool finished: false
+    property string timeText: "0:00"
+    property string subtitle: ""
+    property real thickness: Math.max(3, Math.round(width * 0.046))
+    property real textScale: 1
+    property bool showText: true
+    readonly property alias startAnimation: sa
+    readonly property bool animating: sa.playing
+
+    implicitWidth: 160
+    implicitHeight: implicitWidth
+
+    // The ring moves only when its arc would move by a couple of device
+    // pixels, so a long timer doesn't redraw every second. Visible jumps
+    // ease; the smooth-ring setting glides continuously instead.
+    readonly property real steps: Math.max(60, Math.PI * width * Screen.devicePixelRatio / 2)
+    readonly property real target: Math.round(fraction * steps) / steps
+    property real shownFraction: 1
+    property bool settled: false
+
+    onTargetChanged: {
+        const smooth = Ui.settings.smooth_ring
+        const deltaPx = Math.abs(target - shownFraction) * steps * 2
+        if (!settled || !running || Ui.motion <= 0 || (!smooth && deltaPx < 6)) {
+            ease.stop()
+            shownFraction = target
+            return
+        }
+        ease.from = shownFraction
+        ease.to = target
+        ease.duration = smooth ? 1000 : 260
+        ease.easing.type = smooth ? Easing.Linear : Easing.OutCubic
+        ease.restart()
+    }
+    Component.onCompleted: {
+        shownFraction = target
+        Qt.callLater(() => dial.settled = true)
+    }
+    NumberAnimation {
+        id: ease
+        target: dial
+        property: "shownFraction"
+    }
+
+    // Halo behind a finished timer.
+    Rectangle {
+        anchors.centerIn: parent
+        width: parent.width * 0.86
+        height: width
+        radius: width / 2
+        color: dial.accent
+        opacity: dial.finished ? 0.13 : 0
+        Behavior on opacity { NumberAnimation { duration: 300 } }
+    }
+
+    ProgressRing {
+        id: ring
+        anchors.fill: parent
+        color: dial.accent
+        trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.09)
+        thickness: dial.thickness
+        progress: (dial.finished ? 1 : dial.shownFraction) * sa.reveal
+        glow: dial.running ? 0.45 : 0
+        opacity: sa.ringOpacity * (dial.finished && (Math.floor(Clock.now / 1000) % 2) ? 0.35 : 1)
+        Behavior on opacity {
+            enabled: dial.finished
+            OpacityAnimator { duration: 450; easing.type: Easing.InOutSine }
+        }
+    }
+
+    Column {
+        id: textColumn
+        anchors.centerIn: parent
+        spacing: dial.width * 0.01
+        visible: dial.showText
+        opacity: sa.contentOpacity
+        scale: sa.contentScale
+
+        Text {
+            id: timeLabel
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: dial.timeText
+            color: Kirigami.Theme.textColor
+            font.pixelSize: Math.max(10, dial.width * (dial.timeText.length > 5 ? 0.19 : 0.235) * dial.textScale)
+            font.weight: Font.Medium
+            font.features: { "tnum": 1 }
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: text.length > 0 && dial.width > 90
+            text: dial.subtitle
+            color: dial.finished ? dial.accent : Kirigami.Theme.disabledTextColor
+            font.pixelSize: Math.max(9, dial.width * 0.075 * dial.textScale)
+            font.weight: dial.finished ? Font.DemiBold : Font.Normal
+        }
+    }
+
+    StartAnimation {
+        id: sa
+        anchors.fill: parent
+        accent: dial.accent
+        thickness: dial.thickness
+        timeText: dial.timeText
+        fontSize: timeLabel.font.pixelSize
+        textCenterY: textColumn.y + timeLabel.y + timeLabel.height / 2
+    }
+}

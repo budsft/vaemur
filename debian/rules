@@ -1,0 +1,32 @@
+#!/usr/bin/make -f
+# Builds offline from vendor/ (see scripts/vendor.sh).
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+export CARGO_HOME = $(CURDIR)/debian/cargo-home
+export QMAKE = /usr/bin/qmake6
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	test -d vendor || { echo "vendor/ missing: run scripts/vendor.sh first" >&2; exit 1; }
+
+override_dh_auto_build:
+	cargo build --release --offline --frozen
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	cargo test --release --offline --frozen
+endif
+
+override_dh_auto_install:
+	$(MAKE) install DESTDIR=$(CURDIR)/debian/vaemur PREFIX=/usr
+
+override_dh_auto_clean:
+	cargo clean --offline || true
+
+override_dh_dwz:
+
+# dh_clean deletes *.orig files, which would break the vendored crates'
+# checksums (they ship Cargo.toml.orig).
+override_dh_clean:
+	dh_clean -XCargo.toml.orig

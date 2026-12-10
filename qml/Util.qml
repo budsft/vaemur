@@ -1,0 +1,130 @@
+pragma Singleton
+import QtQuick
+
+QtObject {
+    readonly property string assetBase: "qrc:/qt/qml/io/github/budsft/vaemur/assets/"
+    readonly property url logo: assetBase + "icons/vaemur.png"
+
+    readonly property var groupIcons: [
+        { key: "general", name: "General" },
+        { key: "cooking", name: "Cooking" },
+        { key: "baking", name: "Baking" },
+        { key: "coffee", name: "Coffee & tea" },
+        { key: "study", name: "Study" },
+        { key: "tomato", name: "Pomodoro" },
+        { key: "reading", name: "Reading" },
+        { key: "work", name: "Work" },
+        { key: "code", name: "Code" },
+        { key: "fitness", name: "Fitness" },
+        { key: "breathe", name: "Breathe" },
+        { key: "meditation", name: "Meditation" },
+        { key: "sleep", name: "Sleep" },
+        { key: "laundry", name: "Laundry" },
+        { key: "plants", name: "Plants" },
+        { key: "medicine", name: "Medicine" },
+        { key: "gaming", name: "Gaming" }
+    ]
+
+    readonly property var accents: [
+        "#8b5cf6", "#6366f1", "#0ea5e9", "#14b8a6", "#10b981",
+        "#84cc16", "#eab308", "#f97316", "#ef4444", "#ec4899"
+    ]
+
+    readonly property var animations: [
+        { key: "ripple", name: "Ripple Bloom", hint: "Soft rings bloom outward" },
+        { key: "comet", name: "Comet Sweep", hint: "A comet draws the ring" },
+        { key: "iris", name: "Iris", hint: "Aperture blades open" },
+        { key: "embers", name: "Ember Burst", hint: "Sparks fly and fade" },
+        { key: "liquid", name: "Liquid Rise", hint: "The dial fills and drains" },
+        { key: "aurora", name: "Aurora Sweep", hint: "A shimmer circles the ring" },
+        { key: "orbit", name: "Orbit Converge", hint: "Dots spiral into the ring" },
+        { key: "cascade", name: "Digit Cascade", hint: "Digits roll into place" },
+        { key: "breath", name: "Breath", hint: "The dial inhales" },
+        { key: "constellation", name: "Constellation", hint: "Stars link into a ring" }
+    ]
+
+    readonly property var viewModes: [
+        { key: "mini", name: "Mini", icon: "view-list-text" },
+        { key: "compact", name: "Compact", icon: "view-list-details" },
+        { key: "regular", name: "Regular", icon: "view-grid" },
+        { key: "focus", name: "Focus", icon: "zoom-fit-best" }
+    ]
+
+    readonly property var cardScales: [0.82, 1.0, 1.22]
+
+    function animationName(key) {
+        if (key === "random") return "Random"
+        if (key === "none") return "None"
+        if (key === "inherit") return "Default"
+        for (const a of animations) if (a.key === key) return a.name
+        return key
+    }
+
+    function isOwnIcon(name) {
+        for (const i of groupIcons) if (i.key === name) return true
+        return false
+    }
+
+    /// A group icon key → image URL; anything else is a theme icon name.
+    function iconSource(name) {
+        if (name === "tomato")
+            return assetBase + "icons/tomado.png"
+        return isOwnIcon(name) ? assetBase + "group-icons/" + name + ".svg" : (name || "chronometer")
+    }
+
+    function pad(n) {
+        return n < 10 ? "0" + n : "" + n
+    }
+
+    /// Whole seconds left, rounded so a slightly early tick still shows the
+    /// right second.
+    function secondsLeft(ms) {
+        return Math.max(0, Math.ceil((ms - 60) / 1000))
+    }
+
+    /// 7 → "0:07", 1500 → "25:00", 4000 → "1:06:40"
+    function formatSeconds(total) {
+        total = Math.max(0, Math.floor(total))
+        const h = Math.floor(total / 3600)
+        const m = Math.floor((total % 3600) / 60)
+        const s = total % 60
+        return h > 0 ? h + ":" + pad(m) + ":" + pad(s) : m + ":" + pad(s)
+    }
+
+    function formatMs(ms) {
+        return formatSeconds(secondsLeft(ms))
+    }
+
+    /// 1500000 → "25 min", 5400000 → "1 h 30 min", 45000 → "45 s"
+    function formatDuration(ms) {
+        const total = Math.round(ms / 1000)
+        const h = Math.floor(total / 3600)
+        const m = Math.floor((total % 3600) / 60)
+        const s = total % 60
+        const parts = []
+        if (h) parts.push(h + " h")
+        if (m) parts.push(m + " min")
+        if (s || !parts.length) parts.push(s + " s")
+        return parts.join(" ")
+    }
+
+    function clockTime(epochMs) {
+        return Qt.formatTime(new Date(epochMs), Qt.locale().timeFormat(Locale.ShortFormat))
+    }
+
+    // -- easing helpers for the start animations ----------------------------
+    function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x) }
+    function seg(t, a, b) { return clamp01((t - a) / (b - a)) }
+    function lerp(a, b, x) { return a + (b - a) * x }
+    function easeOut(x) { x = clamp01(x); return 1 - Math.pow(1 - x, 3) }
+    function easeIn(x) { x = clamp01(x); return x * x * x }
+    function easeInOut(x) { x = clamp01(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }
+    function easeOutBack(x) { x = clamp01(x); const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
+    function bell(x) { return Math.sin(Math.PI * clamp01(x)) }
+
+    /// A deterministic 0..1 pseudo-random value for (seed, i).
+    function hash(seed, i) {
+        const x = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453
+        return x - Math.floor(x)
+    }
+}

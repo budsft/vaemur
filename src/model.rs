@@ -1,0 +1,845 @@
+//! Pure timer state: groups, templates, timers, settings and every state
+//! transition. No Qt in here, so all of it is unit tested.
+
+use serde::{Deserialize, Serialize};
+
+pub const SCHEMA_VERSION: u32 = 1;
+pub const MAX_DURATION_MS: i64 = 100 * 3_600_000 - 1000; // 99:59:59
+
+// ---------------------------------------------------------------------------
+// Animations
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnimKind {
+    Ripple,
+    Comet,
+    Iris,
+    Embers,
+    Liquid,
+    Aurora,
+    Orbit,
+    Cascade,
+    Breath,
+    Constellation,
+}
+
+impl AnimKind {
+    pub const ALL: [AnimKind; 10] = [
+        AnimKind::Ripple,
+        AnimKind::Comet,
+        AnimKind::Iris,
+        AnimKind::Embers,
+        AnimKind::Liquid,
+        AnimKind::Aurora,
+        AnimKind::Orbit,
+        AnimKind::Cascade,
+        AnimKind::Breath,
+        AnimKind::Constellation,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            AnimKind::Ripple => "ripple",
+            AnimKind::Comet => "comet",
+            AnimKind::Iris => "iris",
+            AnimKind::Embers => "embers",
+            AnimKind::Liquid => "liquid",
+            AnimKind::Aurora => "aurora",
+            AnimKind::Orbit => "orbit",
+            AnimKind::Cascade => "cascade",
+            AnimKind::Breath => "breath",
+            AnimKind::Constellation => "constellation",
+        }
+    }
+
+    pub fn from_name(s: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|k| k.name() == s)
+    }
+}
+
+/// What to play when a timer starts. `Inherit` defers to the next level
+/// (timer → group template → global setting).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(into = "String", from = "String")]
+pub enum AnimChoice {
+    #[default]
+    Inherit,
+    Random,
+    None,
+    Kind(AnimKind),
+}
+
+impl AnimChoice {
+    pub fn name(self) -> &'static str {
+        match self {
+            AnimChoice::Inherit => "inherit",
+            AnimChoice::Random => "random",
+            AnimChoice::None => "none",
+            AnimChoice::Kind(k) => k.name(),
+        }
+    }
+
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "random" => AnimChoice::Random,
+            "none" => AnimChoice::None,
+            other => AnimKind::from_name(other)
+                .map(AnimChoice::Kind)
+                .unwrap_or(AnimChoice::Inherit),
+        }
+    }
+}
+
+impl From<AnimChoice> for String {
+    fn from(c: AnimChoice) -> String {
+        c.name().to_owned()
+    }
+}
+
+impl From<String> for AnimChoice {
+    fn from(s: String) -> Self {
+        AnimChoice::parse(&s)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Timers, templates, groups, settings
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum TimerState {
+    Idle,
+    Running { end_ms: i64 },
+    Paused { remaining_ms: i64 },
+    Finished { at_ms: i64 },
+}
+
+impl TimerState {
+    pub fn code(&self) -> i32 {
+        match self {
+            TimerState::Idle => 0,
+            TimerState::Running { .. } => 1,
+            TimerState::Paused { .. } => 2,
+            TimerState::Finished { .. } => 3,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Timer {
+    pub id: u32,
+    pub label: String,
+    pub duration_ms: i64,
+    #[serde(default)]
+    pub animation: AnimChoice,
+    #[serde(default)]
+    pub repeat: bool,
+    #[serde(default = "default_true")]
+    pub sound: bool,
+    #[serde(flatten)]
+    pub state: TimerState,
+    /// Bumped every time the timer starts, so the UI knows to play the start
+    /// animation (it reacts to changes only, never to the initial value).
+    #[serde(skip)]
+    pub start_serial: u32,
+    /// The animation resolved at the last start (Random already picked).
+    #[serde(skip)]
+    pub last_anim: Option<AnimKind>,
+}
+
+impl Timer {
+    /// Milliseconds left at `now` (never negative; Finished is 0).
+    pub fn remaining_at(&self, now: i64) -> i64 {
+        match self.state {
+            TimerState::Idle => self.duration_ms,
+            TimerState::Running { end_ms } => (end_ms - now).max(0),
+            TimerState::Paused { remaining_ms } => remaining_ms,
+            TimerState::Finished { .. } => 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Template {
+    pub label: String,
+    pub duration_ms: i64,
+    pub animation: AnimChoice,
+    pub repeat: bool,
+    pub sound: bool,
+    pub auto_start: bool,
+}
+
+impl Default for Template {
+    fn default() -> Self {
+        Template {
+            label: String::new(),
+            duration_ms: 5 * 60_000,
+            animation: AnimChoice::Inherit,
+            repeat: false,
+            sound: true,
+            auto_start: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Group {
+    pub id: u32,
+    pub name: String,
+    pub icon: String,
+    pub accent: String,
+    #[serde(default)]
+    pub template: Template,
+    #[serde(default)]
+    pub timers: Vec<Timer>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub animation: AnimChoice,
+    /// "mini" | "compact" | "regular" | "focus"
+    pub view: String,
+    /// 0 = small, 1 = medium, 2 = large
+    pub card_size: u8,
+    pub show_in_taskbar: bool,
+    pub keep_above_mini: bool,
+    pub smooth_ring: bool,
+    pub sound: bool,
+    pub notify: bool,
+    pub reduce_motion: bool,
+    /// Remembered window size for each view mode.
+    pub sizes: std::collections::BTreeMap<String, [i32; 2]>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            animation: AnimChoice::Random,
+            view: "regular".into(),
+            card_size: 1,
+            show_in_taskbar: true,
+            keep_above_mini: true,
+            smooth_ring: false,
+            sound: true,
+            notify: true,
+            reduce_motion: false,
+            sizes: Default::default(),
+        }
+    }
+}
+
+/// A timer that just finished, reported so the UI can notify.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Finished {
+    pub group: String,
+    pub label: String,
+    pub sound: bool,
+    pub repeating: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct State {
+    pub version: u32,
+    pub next_id: u32,
+    #[serde(default)]
+    pub current_group: usize,
+    #[serde(default)]
+    pub settings: Settings,
+    pub groups: Vec<Group>,
+    #[serde(skip, default = "seed")]
+    rng: u64,
+    #[serde(skip)]
+    last_random: Option<AnimKind>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn seed() -> u64 {
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0x9E37_79B9_7F4A_7C15);
+    (t ^ (std::process::id() as u64).rotate_left(32)) | 1
+}
+
+impl Default for State {
+    fn default() -> Self {
+        let mut s = State {
+            version: SCHEMA_VERSION,
+            next_id: 1,
+            current_group: 0,
+            settings: Settings::default(),
+            groups: Vec::new(),
+            rng: seed(),
+            last_random: None,
+        };
+        for (name, icon, accent, minutes) in [
+            ("General", "general", "#8b5cf6", 5),
+            ("Cooking", "cooking", "#f97316", 10),
+            ("Study", "study", "#0ea5e9", 25),
+            ("Work", "work", "#10b981", 50),
+        ] {
+            let g = s.add_group(name, icon, accent);
+            s.groups[g].template.duration_ms = minutes * 60_000;
+        }
+        s
+    }
+}
+
+fn clamp_duration(ms: i64) -> i64 {
+    ms.clamp(1000, MAX_DURATION_MS)
+}
+
+impl State {
+    fn new_id(&mut self) -> u32 {
+        let id = self.next_id;
+        self.next_id = self.next_id.wrapping_add(1).max(1);
+        id
+    }
+
+    fn next_rand(&mut self) -> u64 {
+        // xorshift64*
+        let mut x = self.rng;
+        x ^= x >> 12;
+        x ^= x << 25;
+        x ^= x >> 27;
+        self.rng = x;
+        x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+    }
+
+    /// Fix anything a hand-edited or older file could get wrong.
+    pub fn normalize(&mut self) {
+        if self.groups.is_empty() {
+            let d = State::default();
+            self.groups = d.groups;
+        }
+        let max_id = self
+            .groups
+            .iter()
+            .flat_map(|g| std::iter::once(g.id).chain(g.timers.iter().map(|t| t.id)))
+            .max()
+            .unwrap_or(0);
+        if self.next_id <= max_id {
+            self.next_id = max_id + 1;
+        }
+        if self.current_group >= self.groups.len() {
+            self.current_group = 0;
+        }
+        if self.settings.card_size > 2 {
+            self.settings.card_size = 1;
+        }
+        if !matches!(
+            self.settings.view.as_str(),
+            "mini" | "compact" | "regular" | "focus"
+        ) {
+            self.settings.view = "regular".into();
+        }
+        if self.settings.animation == AnimChoice::Inherit {
+            self.settings.animation = AnimChoice::Random;
+        }
+        for g in &mut self.groups {
+            g.template.duration_ms = clamp_duration(g.template.duration_ms);
+            for t in &mut g.timers {
+                t.duration_ms = clamp_duration(t.duration_ms);
+            }
+        }
+    }
+
+    // -- groups -------------------------------------------------------------
+
+    pub fn add_group(&mut self, name: &str, icon: &str, accent: &str) -> usize {
+        let id = self.new_id();
+        self.groups.push(Group {
+            id,
+            name: name.to_owned(),
+            icon: icon.to_owned(),
+            accent: accent.to_owned(),
+            template: Template::default(),
+            timers: Vec::new(),
+        });
+        self.groups.len() - 1
+    }
+
+    /// Removes a group; the last remaining group can't be removed.
+    pub fn remove_group(&mut self, g: usize) -> bool {
+        if g >= self.groups.len() || self.groups.len() <= 1 {
+            return false;
+        }
+        self.groups.remove(g);
+        if self.current_group >= self.groups.len() || self.current_group > g {
+            self.current_group = self.current_group.saturating_sub(1);
+        }
+        true
+    }
+
+    pub fn move_group(&mut self, from: usize, to: usize) -> bool {
+        if from >= self.groups.len() || to >= self.groups.len() || from == to {
+            return false;
+        }
+        let current_id = self.groups.get(self.current_group).map(|g| g.id);
+        let g = self.groups.remove(from);
+        self.groups.insert(to, g);
+        if let Some(id) = current_id {
+            self.current_group = self.groups.iter().position(|g| g.id == id).unwrap_or(0);
+        }
+        true
+    }
+
+    // -- timers -------------------------------------------------------------
+
+    fn timer_mut(&mut self, g: usize, t: usize) -> Option<&mut Timer> {
+        self.groups.get_mut(g)?.timers.get_mut(t)
+    }
+
+    pub fn timer(&self, g: usize, t: usize) -> Option<&Timer> {
+        self.groups.get(g)?.timers.get(t)
+    }
+
+    /// Adds a timer built from the group's template. Returns its index.
+    pub fn add_from_template(&mut self, g: usize, now: i64) -> Option<usize> {
+        let tpl = self.groups.get(g)?.template.clone();
+        let n = self.groups[g].timers.len() + 1;
+        let label = if tpl.label.trim().is_empty() {
+            format!("Timer {n}")
+        } else if self.groups[g].timers.iter().any(|t| t.label == tpl.label) {
+            format!("{} {n}", tpl.label.trim())
+        } else {
+            tpl.label.trim().to_owned()
+        };
+        let idx = self.add_timer(g, &label, tpl.duration_ms, tpl.animation, tpl.repeat, tpl.sound)?;
+        if tpl.auto_start {
+            self.start(g, idx, now);
+        }
+        Some(idx)
+    }
+
+    pub fn add_timer(
+        &mut self,
+        g: usize,
+        label: &str,
+        duration_ms: i64,
+        animation: AnimChoice,
+        repeat: bool,
+        sound: bool,
+    ) -> Option<usize> {
+        if g >= self.groups.len() {
+            return None;
+        }
+        let id = self.new_id();
+        let group = &mut self.groups[g];
+        group.timers.push(Timer {
+            id,
+            label: label.trim().to_owned(),
+            duration_ms: clamp_duration(duration_ms),
+            animation,
+            repeat,
+            sound,
+            state: TimerState::Idle,
+            start_serial: 0,
+            last_anim: None,
+        });
+        Some(group.timers.len() - 1)
+    }
+
+    /// Edits a timer. A changed duration resets an idle timer's display;
+    /// a running or paused timer keeps its current countdown.
+    pub fn edit_timer(
+        &mut self,
+        g: usize,
+        t: usize,
+        label: &str,
+        duration_ms: i64,
+        animation: AnimChoice,
+        repeat: bool,
+        sound: bool,
+    ) -> bool {
+        let Some(timer) = self.timer_mut(g, t) else {
+            return false;
+        };
+        timer.label = label.trim().to_owned();
+        timer.duration_ms = clamp_duration(duration_ms);
+        timer.animation = animation;
+        timer.repeat = repeat;
+        timer.sound = sound;
+        true
+    }
+
+    pub fn remove_timer(&mut self, g: usize, t: usize) -> bool {
+        match self.groups.get_mut(g) {
+            Some(group) if t < group.timers.len() => {
+                group.timers.remove(t);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Which animation a timer should play, after resolving Inherit and Random.
+    pub fn resolve_anim(&mut self, g: usize, t: usize) -> Option<AnimKind> {
+        if self.settings.reduce_motion {
+            return None;
+        }
+        let timer = self.timer(g, t)?;
+        let mut choice = timer.animation;
+        if choice == AnimChoice::Inherit {
+            choice = self.groups[g].template.animation;
+        }
+        if choice == AnimChoice::Inherit {
+            choice = self.settings.animation;
+        }
+        match choice {
+            AnimChoice::None => None,
+            AnimChoice::Kind(k) => Some(k),
+            AnimChoice::Random | AnimChoice::Inherit => {
+                let pool: Vec<AnimKind> = AnimKind::ALL
+                    .iter()
+                    .copied()
+                    .filter(|k| Some(*k) != self.last_random)
+                    .collect();
+                let k = pool[(self.next_rand() % pool.len() as u64) as usize];
+                self.last_random = Some(k);
+                Some(k)
+            }
+        }
+    }
+
+    /// Starts or resumes. Returns true if the timer changed.
+    pub fn start(&mut self, g: usize, t: usize, now: i64) -> bool {
+        let Some(timer) = self.timer(g, t) else {
+            return false;
+        };
+        let end_ms = match timer.state {
+            TimerState::Running { .. } => return false,
+            TimerState::Paused { remaining_ms } => now + remaining_ms.max(0),
+            TimerState::Idle | TimerState::Finished { .. } => now + timer.duration_ms,
+        };
+        let fresh = !matches!(timer.state, TimerState::Paused { .. });
+        let anim = if fresh { self.resolve_anim(g, t) } else { None };
+        let timer = self.timer_mut(g, t).expect("checked above");
+        timer.state = TimerState::Running { end_ms };
+        if fresh {
+            timer.last_anim = anim;
+            timer.start_serial = timer.start_serial.wrapping_add(1);
+        }
+        true
+    }
+
+    pub fn pause(&mut self, g: usize, t: usize, now: i64) -> bool {
+        match self.timer_mut(g, t) {
+            Some(timer) => match timer.state {
+                TimerState::Running { end_ms } => {
+                    timer.state = TimerState::Paused {
+                        remaining_ms: (end_ms - now).max(0),
+                    };
+                    true
+                }
+                _ => false,
+            },
+            None => false,
+        }
+    }
+
+    pub fn toggle(&mut self, g: usize, t: usize, now: i64) -> bool {
+        match self.timer(g, t).map(|t| t.state) {
+            Some(TimerState::Running { .. }) => self.pause(g, t, now),
+            Some(_) => self.start(g, t, now),
+            None => false,
+        }
+    }
+
+    pub fn reset(&mut self, g: usize, t: usize) -> bool {
+        match self.timer_mut(g, t) {
+            Some(timer) if timer.state != TimerState::Idle => {
+                timer.state = TimerState::Idle;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Adds time: extends a running or paused countdown, lengthens an idle
+    /// timer, and snoozes a finished one.
+    pub fn add_time(&mut self, g: usize, t: usize, ms: i64, now: i64) -> bool {
+        let Some(timer) = self.timer_mut(g, t) else {
+            return false;
+        };
+        timer.state = match timer.state {
+            TimerState::Idle => {
+                timer.duration_ms = clamp_duration(timer.duration_ms + ms);
+                TimerState::Idle
+            }
+            TimerState::Running { end_ms } => TimerState::Running {
+                end_ms: (end_ms + ms).max(now),
+            },
+            TimerState::Paused { remaining_ms } => TimerState::Paused {
+                remaining_ms: (remaining_ms + ms).max(0),
+            },
+            TimerState::Finished { .. } => TimerState::Running { end_ms: now + ms.max(1000) },
+        };
+        true
+    }
+
+    pub fn dismiss(&mut self, g: usize, t: usize) -> bool {
+        match self.timer_mut(g, t) {
+            Some(timer) if matches!(timer.state, TimerState::Finished { .. }) => {
+                timer.state = TimerState::Idle;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    // -- time ---------------------------------------------------------------
+
+    /// Finishes every running timer that is due at `now`. Repeating timers
+    /// roll over to their next cycle. Returns (group, timer) indices that
+    /// changed plus what to notify about.
+    pub fn process_due(&mut self, now: i64) -> (Vec<(usize, usize)>, Vec<Finished>) {
+        let mut changed = Vec::new();
+        let mut finished = Vec::new();
+        for (gi, group) in self.groups.iter_mut().enumerate() {
+            for (ti, timer) in group.timers.iter_mut().enumerate() {
+                let TimerState::Running { end_ms } = timer.state else {
+                    continue;
+                };
+                if end_ms > now {
+                    continue;
+                }
+                if timer.repeat && timer.duration_ms > 0 {
+                    let behind = now - end_ms;
+                    let cycles = behind / timer.duration_ms + 1;
+                    timer.state = TimerState::Running {
+                        end_ms: end_ms + cycles * timer.duration_ms,
+                    };
+                } else {
+                    timer.state = TimerState::Finished { at_ms: end_ms };
+                }
+                changed.push((gi, ti));
+                finished.push(Finished {
+                    group: group.name.clone(),
+                    label: timer.label.clone(),
+                    sound: timer.sound,
+                    repeating: timer.repeat,
+                });
+            }
+        }
+        (changed, finished)
+    }
+
+    /// The earliest end time of any running timer.
+    pub fn next_due(&self) -> Option<i64> {
+        self.groups
+            .iter()
+            .flat_map(|g| &g.timers)
+            .filter_map(|t| match t.state {
+                TimerState::Running { end_ms } => Some(end_ms),
+                _ => None,
+            })
+            .min()
+    }
+
+    pub fn count_state(&self, code: i32) -> usize {
+        self.groups
+            .iter()
+            .flat_map(|g| &g.timers)
+            .filter(|t| t.state.code() == code)
+            .count()
+    }
+
+    /// The timer to feature in the mini view and tray tooltip: the soonest
+    /// running one, else a finished one, else a paused one.
+    pub fn featured(&self) -> Option<(usize, usize)> {
+        let mut best: Option<((i32, i64), (usize, usize))> = None;
+        for (gi, g) in self.groups.iter().enumerate() {
+            for (ti, t) in g.timers.iter().enumerate() {
+                let key = match t.state {
+                    TimerState::Running { end_ms } => (0, end_ms),
+                    TimerState::Finished { at_ms } => (1, -at_ms),
+                    TimerState::Paused { remaining_ms } => (2, remaining_ms),
+                    TimerState::Idle => continue,
+                };
+                if best.is_none_or(|(k, _)| key < k) {
+                    best = Some((key, (gi, ti)));
+                }
+            }
+        }
+        best.map(|(_, idx)| idx)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state() -> State {
+        let mut s = State::default();
+        s.rng = 42;
+        s
+    }
+
+    #[test]
+    fn defaults_have_four_groups_with_templates() {
+        let s = state();
+        assert_eq!(s.groups.len(), 4);
+        assert_eq!(s.groups[2].name, "Study");
+        assert_eq!(s.groups[2].template.duration_ms, 25 * 60_000);
+    }
+
+    #[test]
+    fn add_from_template_uses_template_and_numbers_labels() {
+        let mut s = state();
+        s.groups[1].template.label = "Pasta".into();
+        s.groups[1].template.duration_ms = 9 * 60_000;
+        let a = s.add_from_template(1, 0).unwrap();
+        let b = s.add_from_template(1, 0).unwrap();
+        assert_eq!(s.groups[1].timers[a].label, "Pasta");
+        assert_eq!(s.groups[1].timers[b].label, "Pasta 2");
+        assert_eq!(s.groups[1].timers[b].duration_ms, 9 * 60_000);
+        assert_eq!(s.groups[1].timers[a].state, TimerState::Idle);
+    }
+
+    #[test]
+    fn template_auto_start_starts_the_timer() {
+        let mut s = state();
+        s.groups[0].template.auto_start = true;
+        let t = s.add_from_template(0, 1000).unwrap();
+        assert_eq!(
+            s.groups[0].timers[t].state,
+            TimerState::Running { end_ms: 1000 + 5 * 60_000 }
+        );
+        assert_eq!(s.groups[0].timers[t].start_serial, 1);
+    }
+
+    #[test]
+    fn start_pause_resume_reset() {
+        let mut s = state();
+        let t = s.add_timer(0, "x", 60_000, AnimChoice::None, false, true).unwrap();
+        assert!(s.start(0, t, 0));
+        assert!(!s.start(0, t, 10), "already running");
+        assert!(s.pause(0, t, 20_000));
+        assert_eq!(s.groups[0].timers[t].state, TimerState::Paused { remaining_ms: 40_000 });
+        assert!(s.start(0, t, 100_000));
+        assert_eq!(s.groups[0].timers[t].state, TimerState::Running { end_ms: 140_000 });
+        assert_eq!(s.groups[0].timers[t].start_serial, 1, "resume doesn't replay animation");
+        assert!(s.reset(0, t));
+        assert_eq!(s.groups[0].timers[t].remaining_at(0), 60_000);
+    }
+
+    #[test]
+    fn process_due_finishes_and_repeats() {
+        let mut s = state();
+        let a = s.add_timer(0, "once", 1_000, AnimChoice::None, false, true).unwrap();
+        let b = s.add_timer(0, "loop", 1_000, AnimChoice::None, true, false).unwrap();
+        s.start(0, a, 0);
+        s.start(0, b, 0);
+        assert_eq!(s.next_due(), Some(1_000));
+        let (changed, fin) = s.process_due(999);
+        assert!(changed.is_empty() && fin.is_empty());
+        let (changed, fin) = s.process_due(3_500);
+        assert_eq!(changed.len(), 2);
+        assert_eq!(fin[0].label, "once");
+        assert!(fin[1].repeating && !fin[1].sound);
+        assert_eq!(s.groups[0].timers[a].state, TimerState::Finished { at_ms: 1_000 });
+        // Missed cycles are skipped: next end is the first one after now.
+        assert_eq!(s.groups[0].timers[b].state, TimerState::Running { end_ms: 4_000 });
+        assert_eq!(s.next_due(), Some(4_000));
+    }
+
+    #[test]
+    fn add_time_in_every_state() {
+        let mut s = state();
+        let t = s.add_timer(0, "x", 60_000, AnimChoice::None, false, true).unwrap();
+        s.add_time(0, t, 60_000, 0);
+        assert_eq!(s.groups[0].timers[t].duration_ms, 120_000);
+        s.start(0, t, 0);
+        s.add_time(0, t, 60_000, 0);
+        assert_eq!(s.groups[0].timers[t].state, TimerState::Running { end_ms: 180_000 });
+        s.process_due(200_000);
+        s.add_time(0, t, 60_000, 200_000);
+        assert_eq!(s.groups[0].timers[t].state, TimerState::Running { end_ms: 260_000 });
+    }
+
+    #[test]
+    fn anim_resolution_order() {
+        let mut s = state();
+        s.settings.animation = AnimChoice::Kind(AnimKind::Iris);
+        let t = s.add_timer(0, "x", 1000, AnimChoice::Inherit, false, true).unwrap();
+        assert_eq!(s.resolve_anim(0, t), Some(AnimKind::Iris));
+        s.groups[0].template.animation = AnimChoice::Kind(AnimKind::Comet);
+        assert_eq!(s.resolve_anim(0, t), Some(AnimKind::Comet));
+        s.groups[0].timers[t].animation = AnimChoice::None;
+        assert_eq!(s.resolve_anim(0, t), None);
+        s.groups[0].timers[t].animation = AnimChoice::Kind(AnimKind::Breath);
+        s.settings.reduce_motion = true;
+        assert_eq!(s.resolve_anim(0, t), None);
+    }
+
+    #[test]
+    fn random_never_repeats_back_to_back_and_covers_all() {
+        let mut s = state();
+        let t = s.add_timer(0, "x", 1000, AnimChoice::Random, false, true).unwrap();
+        let mut seen = std::collections::HashSet::new();
+        let mut prev = None;
+        for _ in 0..500 {
+            let k = s.resolve_anim(0, t).unwrap();
+            assert_ne!(Some(k), prev);
+            prev = Some(k);
+            seen.insert(k.name());
+        }
+        assert_eq!(seen.len(), AnimKind::ALL.len());
+    }
+
+    #[test]
+    fn remove_group_keeps_current_valid_and_last_group() {
+        let mut s = state();
+        s.current_group = 3;
+        assert!(s.remove_group(3));
+        assert_eq!(s.current_group, 2);
+        assert!(s.remove_group(0));
+        assert_eq!(s.current_group, 1);
+        assert!(s.remove_group(0));
+        assert!(!s.remove_group(0), "last group stays");
+    }
+
+    #[test]
+    fn featured_prefers_soonest_running() {
+        let mut s = state();
+        let a = s.add_timer(1, "a", 60_000, AnimChoice::None, false, true).unwrap();
+        let b = s.add_timer(2, "b", 30_000, AnimChoice::None, false, true).unwrap();
+        assert_eq!(s.featured(), None);
+        s.start(1, a, 0);
+        s.start(2, b, 0);
+        assert_eq!(s.featured(), Some((2, b)));
+    }
+
+    #[test]
+    fn serde_round_trip_and_normalize() {
+        let mut s = state();
+        let t = s.add_timer(0, "x", 60_000, AnimChoice::Kind(AnimKind::Aurora), true, true).unwrap();
+        s.start(0, t, 5);
+        let json = serde_json::to_string(&s).unwrap();
+        assert!(json.contains("\"aurora\"") && json.contains("\"running\""));
+        let mut back: State = serde_json::from_str(&json).unwrap();
+        back.normalize();
+        assert_eq!(back.groups[0].timers[t].state, TimerState::Running { end_ms: 60_005 });
+        assert_eq!(back.groups[0].timers[t].animation, AnimChoice::Kind(AnimKind::Aurora));
+        assert_eq!(back.next_id, s.next_id);
+
+        let mut broken: State =
+            serde_json::from_str(r#"{"version":1,"next_id":0,"current_group":9,"groups":[]}"#).unwrap();
+        broken.normalize();
+        assert_eq!(broken.groups.len(), 4);
+        assert_eq!(broken.current_group, 0);
+        assert!(broken.next_id > broken.groups.iter().map(|g| g.id).max().unwrap());
+    }
+}

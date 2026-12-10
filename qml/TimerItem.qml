@@ -1,0 +1,65 @@
+import QtQuick
+import io.github.budsft.vaemur
+
+// Model roles + everything derived from them, shared by the card, the row
+// and the focus view. Only running/finished timers read Clock.now, so idle
+// ones never re-evaluate on a tick.
+Item {
+    id: ti
+
+    required property int index
+    required property int timerId
+    required property string label
+    required property double durationMs
+    required property int timerState
+    required property double endMs
+    required property double remainingMs
+    required property string animKind
+    required property int startSerial
+    required property bool repeat
+    required property double finishedAt
+    required property string animation
+    required property bool sound
+
+    property Dial dialItem: null
+
+    readonly property int group: App.currentGroup
+    readonly property bool idle: timerState === 0
+    readonly property bool running: timerState === 1
+    readonly property bool paused: timerState === 2
+    readonly property bool finished: timerState === 3
+    readonly property double leftMs: running ? Math.max(0, endMs - Clock.now) : (finished ? 0 : remainingMs)
+    readonly property real fraction: idle ? 1 : (durationMs > 0 ? Math.min(1, leftMs / durationMs) : 0)
+    readonly property string timeText: finished
+        ? "+" + Util.formatSeconds((Clock.now - finishedAt) / 1000)
+        : Util.formatMs(leftMs)
+    readonly property string displayLabel: label || "Timer"
+    readonly property string subtitle: finished ? "Done"
+        : running ? "ends " + Util.clockTime(endMs)
+        : paused ? "Paused"
+        : Util.formatDuration(durationMs)
+
+    function toggle() { App.toggle(group, index) }
+    function reset() { App.reset(group, index) }
+    function addMinute() { App.addTime(group, index, 60000) }
+    function dismiss() { App.dismiss(group, index) }
+    function remove() { App.removeTimer(group, index) }
+    function edit() { Ui.editTimer(index) }
+    function openFocus() { Ui.focusTimer(index) }
+    function duplicate() { App.addCustomTimer(group, label, durationMs, animation, repeat, sound, false) }
+    function primary() { finished ? dismiss() : toggle() }
+
+    function playStart() {
+        if (dialItem && running)
+            dialItem.startAnimation.play(animKind)
+    }
+
+    // Both roles change together; wait until all of them are applied.
+    onStartSerialChanged: Qt.callLater(playStart)
+    Component.onCompleted: {
+        // A timer created already running (template auto-start, "Add &
+        // start") gets its animation too.
+        if (running && Date.now() - (endMs - durationMs) < 800)
+            Qt.callLater(playStart)
+    }
+}

@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Vaemur
+GenericName=Timer
+Comment=Light, elegant timers in groups, with templates
+Exec=vaemur
+Icon=io.github.budsft.vaemur
+Terminal=false
+Categories=Qt;KDE;Utility;Clock;
+Keywords=timer;countdown;pomodoro;kitchen;clock;
+StartupNotify=true
+StartupWMClass=vaemur
+SingleMainWindow=true
+Actions=Mini;
+
+[Desktop Action Mini]
+Name=Open Mini View
+Exec=vaemur --view mini

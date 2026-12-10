@@ -1,0 +1,82 @@
+# Vaemur
+
+A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigami.
+
+- **Timer groups.** Keep timers in groups such as General, Cooking, Study or Work, each with its own icon and color. Add, rename, reorder and delete groups from the chips at the top.
+- **Templates.** Every group has a timer template: name, duration, start animation, repeat, chime, and "start right away". The **+** button adds a timer from it; right-click or hold **+** for a custom one.
+- **Start animations.** Ten of them: Ripple Bloom, Comet Sweep, Iris, Ember Burst, Liquid Rise, Aurora Sweep, Orbit Converge, Digit Cascade, Breath and Constellation. You can also pick **Random** (never the same one twice in a row) or **None**. Set one globally in Settings, per group in its template, or per timer.
+- **Views and sizes.** Mini (a small pill showing the soonest timer, optionally kept above other windows), Compact (a narrow list), Regular (a card grid) and Focus (one big timer). Timers come in small, medium and large.
+- **Frameless window.** Rounded corners and no title bar. The close button appears when you hover the top-right corner, and a drag pill appears along the top edge. Showing in the taskbar is optional.
+- **Accurate and light.** Timers finish exactly on the wall clock, even across suspend, with a desktop notification and a chime. Closing the window hands running timers to a tiny background process with a tray icon. Opening Vaemur again brings the window back.
+
+## Compared with KClock
+
+Run `scripts/bench.sh` to compare on your own machine. Both apps get three running timers, and each runs against a throwaway config.
+
+Measured on Arch with Plasma 6.8 (Wayland), Qt 6.12 and KClock 26.08.3, over 30 s:
+
+| Three running timers | Memory (PSS) | CPU | Context switches |
+|---|---|---|---|
+| **Vaemur, window visible** | **112.5 MiB** | **0.17 %** | **30 /s** |
+| KClock + kclockd, window visible | 180.3 MiB | 1.87 % | 393 /s |
+| **Vaemur, window closed** | **5.8 MiB** | **0.00 %** | **0 /s** |
+| KClock, window closed (kclockd) | 42.4 MiB | 0.07 % | 14 /s |
+
+How Vaemur stays light:
+
+- **No QtWidgets.** It uses `QGuiApplication` and the Breeze Qt Quick style instead.
+- **One tick per second.** A single clock drives the display, and only while the window is visible and something is counting. Each timer stores only its end time.
+- **Redraws only when visible.** The progress ring is one small shader, and it redraws only when its arc moves by about two device pixels.
+- **Exact wake-ups.** Timers finish through a single `timerfd` on `CLOCK_REALTIME`, which also fires right after resume or a clock change.
+- **Window-less background mode.** A closed window with running timers re-execs into a background process with no QML engine (about 6 MiB). It keeps the tray icon, notifications and chime, and switches back into the full window when you activate it.
+- **Out-of-process chime.** The chime plays through `pw-play` or `paplay`, so no audio stack is loaded.
+
+## Keyboard
+
+| Keys | Action |
+|---|---|
+| `N` / `Ctrl+N` | Add a timer from the template / a custom one |
+| `Space`, `Enter`, `Delete` | Start or pause, edit, delete the selected timer |
+| `Ctrl+Tab`, `Ctrl+1…9` | Next group, jump to a group |
+| `Ctrl+M` | Cycle views |
+| `Ctrl++` / `Ctrl+-` | Larger / smaller timers |
+| `Ctrl+D` | Dismiss all finished timers |
+| `Ctrl+,` | Settings |
+| `Ctrl+W` / `Esc` | Hide the window / close a sheet or leave Focus |
+| `Ctrl+Q` | Quit for real: no alerts until you open Vaemur again (running timers keep their end times) |
+
+Command line: `vaemur [--view mini|compact|regular|focus] [--hidden]`. `--hidden` starts straight into background mode.
+
+## Building
+
+Requirements: Rust 1.85+, Qt 6.8+ (base, declarative, shadertools, svg, wayland) and Kirigami 6.
+
+```sh
+cargo build --release
+./target/release/vaemur
+cargo test
+```
+
+State is saved to `~/.config/vaemur/state.json`.
+
+### Packages
+
+- **Arch:** run `scripts/make-dist.sh`, then `makepkg -si` in `packaging/arch`. The PKGBUILD builds from the release tarball when there is no local one.
+- **Debian / Ubuntu:** run `scripts/build-deb.sh`. It vendors the crates (`scripts/vendor.sh`), builds in a clean `debian:trixie` container with `dpkg-buildpackage`, runs lintian, installs the package, and checks that it starts. The `.deb` lands in `dist/`. To build on a Debian host instead, run `scripts/vendor.sh && dpkg-buildpackage -us -uc -b`.
+
+## Layout
+
+```
+src/model.rs        timers, groups, templates, settings, every state change (unit tested)
+src/store.rs        atomic JSON load/save
+src/app.rs          cxx-qt QObject: QML singleton + list model of the current group
+src/background.rs   state access for the window-less background mode
+src/native/         C++ shim: single instance, notifications, tray, timerfd, KWin, background mode
+qml/                the UI; Anim*.qml are the start animations
+shaders/            ring, liquid and aurora fragment shaders (baked with qsb at build time)
+assets/             logo, group icons, chime
+```
+
+## License
+
+MIT. See `LICENSE` and `assets/NOTICE.md`.

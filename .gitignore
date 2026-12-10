@@ -1,0 +1,16 @@
+/target
+/vendor
+/.cargo
+/packaging/arch/src
+/packaging/arch/pkg
+/packaging/arch/*.pkg.tar.*
+/packaging/arch/vaemur
+/debian/.debhelper
+/debian/vaemur
+/debian/files
+/debian/*.substvars
+/debian/*.log
+/debian/debhelper-build-stamp
+/packaging/arch/*.tar.gz
+/.qmlls.ini
+/dist

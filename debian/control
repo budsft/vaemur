@@ -1,0 +1,45 @@
+Source: vaemur
+Section: utils
+Priority: optional
+Maintainer: budsft <budsft@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo (>= 1.85),
+               rustc (>= 1.85),
+               g++,
+               lld,
+               qmake6,
+               qt6-base-dev,
+               qt6-base-dev-tools,
+               qt6-declarative-dev,
+               qt6-declarative-dev-tools,
+               qt6-shadertools-dev,
+               qt6-shader-baker
+Standards-Version: 4.7.0
+Homepage: https://github.com/budsft/vaemur
+Rules-Requires-Root: no
+
+Package: vaemur
+Architecture: any
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         qml6-module-org-kde-kirigami,
+         qml6-module-qtqml-workerscript,
+         qml6-module-qtquick,
+         qml6-module-qtquick-controls,
+         qml6-module-qtquick-layouts,
+         qml6-module-qtquick-shapes,
+         qml6-module-qtquick-templates,
+         qml6-module-qtquick-window,
+         qt6-svg-plugins,
+         qt6-wayland,
+         breeze-icon-theme,
+         hicolor-icon-theme
+Recommends: qml6-module-org-kde-breeze,
+            pipewire-bin | pulseaudio-utils
+Description: light, elegant timers for KDE Plasma
+ Vaemur keeps timers in groups such as Cooking, Study or Work. Each group
+ has a template, so a new timer starts with the right length and style,
+ and starting a timer plays one of ten animations.
+ .
+ It offers Mini, Compact, Regular and Focus views in a frameless window,
+ and keeps counting in a tiny background process when the window is closed.
