@@ -23,7 +23,7 @@ Item {
     readonly property var sections: [
         { name: "General", icon: "preferences-desktop-display", hint: "Layout and window", body: generalSection },
         { name: "Start animation", icon: "media-playback-start", hint: "Plays when a timer starts", body: startSection },
-        { name: "Progress style", icon: "chronometer", hint: "The ring while a timer runs", body: progressSection },
+        { name: "Progress style", icon: "chronometer", hint: "How a running timer shows the time left", body: progressSection },
         { name: "Card look", icon: "preferences-desktop-wallpaper", hint: "What a timer's card is filled with", body: cardSection },
         { name: "Alerts", icon: "preferences-desktop-notification-bell", hint: "When a timer is done", body: alertsSection },
         { name: "About", icon: "help-about", hint: "Vaemur", body: aboutSection }
@@ -250,7 +250,7 @@ Item {
                 width: parent.width
                 wrapMode: Text.Wrap
                 opacity: 0.7
-                text: "How the ring looks while a timer runs. Animated styles redraw about 30 times a second while one is running and on screen; Classic stays still. A group's template or a single timer can override this."
+                text: "How a timer shows the time left: a ring in one of its styles, or a whole picture such as an hourglass, a candle or the moon. Animated ones redraw about 30 times a second while their timer runs and is on screen; Classic stays still. A group's template or a single timer can override this."
             }
             ProgressGallery {
                 width: parent.width
@@ -259,7 +259,7 @@ Item {
             }
             QQC2.Switch {
                 width: parent.width
-                text: "Smooth Classic ring (glides instead of stepping; redraws continuously)"
+                text: "Smooth Classic ring (redraws continuously)"
                 checked: page.s.smooth_ring
                 onToggled: Ui.setSetting("smooth_ring", checked)
             }

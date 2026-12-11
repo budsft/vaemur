@@ -19,6 +19,10 @@ Item {
     /// "classic" (the still ring) or an animated style (ProgressFx.qml).
     property string progressStyle: "classic"
     readonly property bool fancy: progressStyle.length > 0 && progressStyle !== "classic"
+    /// A shape (hourglass, moon...) instead of a ring.
+    readonly property bool isShape: Util.progressIsShape(progressStyle)
+    /// The time goes under the picture rather than inside it.
+    readonly property bool textBelow: isShape && showText && Util.progressTextBelow(progressStyle)
     readonly property alias startAnimation: sa
     readonly property bool animating: sa.playing
 
@@ -57,10 +61,13 @@ Item {
         property: "shownFraction"
     }
 
-    // Halo behind a finished timer.
+    // Halo behind a finished timer (behind the picture, for a shape with
+    // the time below it).
     Rectangle {
-        anchors.centerIn: parent
-        width: parent.width * 0.86
+        readonly property real box: dial.textBelow ? dial.width * 0.7 : dial.width
+        x: (dial.width - width) / 2
+        y: (dial.textBelow ? box : dial.height) / 2 - height / 2
+        width: box * 0.86
         height: width
         radius: width / 2
         color: dial.accent
@@ -87,13 +94,32 @@ Item {
             glow: dial.running ? 0.45 : 0
         }
 
+        // A shape fills the dial, or its top part when the time sits below.
+        Item {
+            id: shapeBox
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: dial.textBelow ? dial.width * 0.7 : dial.width
+            height: width
+            Loader {
+                anchors.fill: parent
+                active: dial.isShape
+                sourceComponent: ShapeFx {
+                    shape: dial.progressStyle
+                    color: dial.accent
+                    level: dial.finished ? 0 : dial.shownFraction
+                    finished: dial.finished
+                    live: dial.running && Ui.motion > 0
+                }
+            }
+        }
+
         Loader {
             id: fxLoader
             // Effects reach about three ring widths past the ring.
             readonly property real pad: dial.thickness * 3
             anchors.fill: parent
             anchors.margins: -pad
-            active: dial.fancy
+            active: dial.fancy && !dial.isShape
             sourceComponent: ProgressFx {
                 style: dial.progressStyle
                 color: dial.accent
@@ -108,7 +134,11 @@ Item {
 
     Column {
         id: textColumn
-        anchors.centerIn: parent
+        anchors.centerIn: dial.textBelow ? undefined : parent
+        anchors.horizontalCenter: dial.textBelow ? parent.horizontalCenter : undefined
+        // Under the shape (0.7 of the width tall) when the time sits below.
+        anchors.top: dial.textBelow ? parent.top : undefined
+        anchors.topMargin: dial.width * 0.72
         spacing: dial.width * 0.01
         visible: dial.showText
         opacity: sa.contentOpacity
@@ -119,7 +149,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: dial.timeText
             color: Kirigami.Theme.textColor
-            font.pixelSize: Math.max(10, dial.width * (dial.timeText.length > 5 ? 0.19 : 0.235) * dial.textScale)
+            font.pixelSize: Math.max(10, dial.width * (dial.textBelow ? (dial.timeText.length > 5 ? 0.12 : 0.15)
+                                                                  : (dial.timeText.length > 5 ? 0.19 : 0.235)) * dial.textScale)
             font.weight: Font.Medium
             font.features: { "tnum": 1 }
         }
@@ -128,7 +159,7 @@ Item {
             visible: text.length > 0 && dial.width > 90
             text: dial.subtitle
             color: dial.finished ? dial.accent : Kirigami.Theme.disabledTextColor
-            font.pixelSize: Math.max(9, dial.width * 0.075 * dial.textScale)
+            font.pixelSize: Math.max(9, dial.width * (dial.textBelow ? 0.062 : 0.075) * dial.textScale)
             font.weight: dial.finished ? Font.DemiBold : Font.Normal
         }
     }
