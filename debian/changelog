@@ -1,3 +1,16 @@
+vaemur (0.2.1) unstable; urgency=medium
+
+  * Digit motion: the time's digits roll, flip, dissolve, drop, turn on a
+    drum or decode as they change; chosen globally (with a live gallery),
+    per template or per timer, or Random or None.
+  * Give any timer its own color in the editor's Look tab, or No color (a
+    plain gray that follows the theme) for a timer or a whole group.
+  * A long routine's steps scroll in a list four rows tall instead of
+    stretching the timer editor.
+  * Icons on light accents (yellow, lime) use dark ink to stay readable.
+
+ -- budsft <budsft@users.noreply.github.com>  Fri, 11 Dec 2026 16:20:10 -0700
+
 vaemur (0.2.0) unstable; urgency=medium
 
   * Progress shapes: hourglass, moon, candle, potion, sunset, segments, disc.
