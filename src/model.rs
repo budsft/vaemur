@@ -140,6 +140,10 @@ pub struct Timer {
     pub sound: bool,
     #[serde(flatten)]
     pub state: TimerState,
+    /// A finished timer that should not ring: it ran out while Vaemur was
+    /// not running at all, so the chime would come hours late.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quiet: bool,
     /// Bumped every time the timer starts, so the UI knows to play the start
     /// animation (it reacts to changes only, never to the initial value).
     #[serde(skip)]
@@ -238,6 +242,7 @@ impl Default for Settings {
 /// A timer that just finished, reported so the UI can notify.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Finished {
+    pub id: u32,
     pub group: String,
     pub label: String,
     pub sound: bool,
@@ -447,6 +452,7 @@ impl State {
             repeat,
             sound,
             state: TimerState::Idle,
+            quiet: false,
             start_serial: 0,
             last_anim: None,
         });
@@ -625,9 +631,11 @@ impl State {
                     };
                 } else {
                     timer.state = TimerState::Finished { at_ms: end_ms };
+                    timer.quiet = false;
                 }
                 changed.push((gi, ti));
                 finished.push(Finished {
+                    id: timer.id,
                     group: group.name.clone(),
                     label: timer.label.clone(),
                     sound: timer.sound,
@@ -648,6 +656,38 @@ impl State {
                 _ => None,
             })
             .min()
+    }
+
+    /// Finished timers whose chime keeps ringing until they are dismissed.
+    pub fn ringing_count(&self) -> usize {
+        if !self.settings.sound {
+            return 0;
+        }
+        self.groups
+            .iter()
+            .flat_map(|g| &g.timers)
+            .filter(|t| t.sound && !t.quiet && matches!(t.state, TimerState::Finished { .. }))
+            .count()
+    }
+
+    /// Finds a timer by id: (group, timer).
+    pub fn find(&self, id: u32) -> Option<(usize, usize)> {
+        self.groups.iter().enumerate().find_map(|(g, group)| {
+            group.timers.iter().position(|t| t.id == id).map(|t| (g, t))
+        })
+    }
+
+    /// Dismisses every finished timer; returns the ones that changed.
+    pub fn dismiss_all(&mut self) -> Vec<(usize, usize)> {
+        let mut changed = Vec::new();
+        for g in 0..self.groups.len() {
+            for t in 0..self.groups[g].timers.len() {
+                if self.dismiss(g, t) {
+                    changed.push((g, t));
+                }
+            }
+        }
+        changed
     }
 
     pub fn count_state(&self, code: i32) -> usize {
@@ -847,5 +887,29 @@ mod tests {
         assert_eq!(broken.groups.len(), 4);
         assert_eq!(broken.current_group, 0);
         assert!(broken.next_id > broken.groups.iter().map(|g| g.id).max().unwrap());
+    }
+
+    #[test]
+    fn finished_timers_ring_until_dismissed() {
+        let mut s = state();
+        let a = s.add_from_template(0, 0).unwrap();
+        let b = s.add_from_template(0, 0).unwrap();
+        s.groups[0].timers[b].sound = false;
+        s.start(0, a, 0);
+        s.start(0, b, 0);
+        assert_eq!(s.ringing_count(), 0);
+        let (_, finished) = s.process_due(10 * 60_000);
+        assert_eq!(finished.len(), 2);
+        assert_eq!(s.ringing_count(), 1, "only the timer with sound rings");
+        s.settings.sound = false;
+        assert_eq!(s.ringing_count(), 0, "the global switch silences it");
+        s.settings.sound = true;
+        s.groups[0].timers[a].quiet = true;
+        assert_eq!(s.ringing_count(), 0, "a quiet finish never rings");
+        s.groups[0].timers[a].quiet = false;
+        let id = s.groups[0].timers[a].id;
+        assert_eq!(s.find(id), Some((0, a)));
+        assert_eq!(s.dismiss_all(), vec![(0, a), (0, b)]);
+        assert_eq!(s.ringing_count(), 0);
     }
 }

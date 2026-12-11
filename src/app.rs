@@ -39,6 +39,8 @@ pub mod qobject {
         #[qproperty(f64, next_due_ms, cxx_name = "nextDueMs", READ, NOTIFY)]
         #[qproperty(i32, running_count, cxx_name = "runningCount", READ, NOTIFY)]
         #[qproperty(i32, active_count, cxx_name = "activeCount", READ, NOTIFY)]
+        /// Finished timers whose chime rings until they are dismissed.
+        #[qproperty(i32, ringing_count, cxx_name = "ringingCount", READ, NOTIFY)]
         type App = super::AppRust;
     }
 
@@ -94,7 +96,14 @@ pub mod qobject {
         /// A timer finished. `sound` is false when the timer or the global
         /// setting has sound off.
         #[qsignal]
-        fn timer_finished(self: Pin<&mut App>, group: QString, label: QString, sound: bool, repeating: bool);
+        fn timer_finished(
+            self: Pin<&mut App>,
+            timer_id: i32,
+            group: QString,
+            label: QString,
+            sound: bool,
+            repeating: bool,
+        );
 
         #[qinvokable]
         fn add_group(self: Pin<&mut App>, name: &QString, icon: &QString, accent: &QString) -> i32;
@@ -157,6 +166,9 @@ pub mod qobject {
         fn toggle_all(self: Pin<&mut App>, group: i32);
         #[qinvokable]
         fn dismiss_all(self: Pin<&mut App>);
+        /// Dismisses a finished timer by id (from a notification's button).
+        #[qinvokable]
+        fn dismiss_id(self: Pin<&mut App>, timer_id: i32);
 
         #[qinvokable]
         fn set_setting(self: Pin<&mut App>, key: &QString, value: &QString);
@@ -197,6 +209,7 @@ pub struct AppRust {
     next_due_ms: f64,
     running_count: i32,
     active_count: i32,
+    ringing_count: i32,
     state: State,
     path: PathBuf,
 }
@@ -211,6 +224,7 @@ impl Default for AppRust {
             next_due_ms: 0.0,
             running_count: 0,
             active_count: 0,
+            ringing_count: 0,
             state: State::default(),
             path: store::default_path(),
         }
@@ -242,7 +256,10 @@ impl cxx_qt::Initialize for qobject::App {
         let mut state = store::load(&path);
         // Timers that ran out while Vaemur was closed finish now, quietly
         // marked as finished; the UI still shows them so nothing is missed.
-        let (_changed, finished) = state.process_due(now_ms());
+        let (changed, finished) = state.process_due(now_ms());
+        for (g, t) in changed {
+            state.groups[g].timers[t].quiet = true;
+        }
         let current = state.current_group as i32;
         {
             let mut rust = self.as_mut().rust_mut();
@@ -397,6 +414,7 @@ impl qobject::App {
         let next_due = state.next_due().map(|v| v as f64).unwrap_or(0.0);
         let running = state.count_state(1) as i32;
         let active = (state.count_state(1) + state.count_state(2) + state.count_state(3)) as i32;
+        let ringing = state.ringing_count() as i32;
         let settings_json = settings_too
             .then(|| qs(&serde_json::to_string(&state.settings).unwrap_or_default()));
         let current = state.current_group as i32;
@@ -407,6 +425,7 @@ impl qobject::App {
         let due_changed = rust.next_due_ms != next_due;
         let running_changed = rust.running_count != running;
         let active_changed = rust.active_count != active;
+        let ringing_changed = rust.ringing_count != ringing;
         let current_changed = rust.current_group != current;
         let settings_changed = settings_json
             .as_ref()
@@ -416,6 +435,7 @@ impl qobject::App {
         rust.next_due_ms = next_due;
         rust.running_count = running;
         rust.active_count = active;
+        rust.ringing_count = ringing;
         rust.current_group = current;
         if let Some(s) = settings_json {
             rust.settings_json = s;
@@ -435,6 +455,9 @@ impl qobject::App {
         }
         if active_changed {
             self.as_mut().active_count_changed();
+        }
+        if ringing_changed {
+            self.as_mut().ringing_count_changed();
         }
         if current_changed {
             self.as_mut().current_group_changed();
@@ -694,18 +717,15 @@ impl qobject::App {
         self.persist();
     }
 
+    pub fn dismiss_id(self: Pin<&mut Self>, timer_id: i32) {
+        let Some((g, t)) = u32::try_from(timer_id).ok().and_then(|id| self.state.find(id)) else {
+            return;
+        };
+        self.timer_action(g as i32, t as i32, |s, g, t, _| s.dismiss(g, t));
+    }
+
     pub fn dismiss_all(mut self: Pin<&mut Self>) {
-        let mut changed = Vec::new();
-        {
-            let mut rust = self.as_mut().rust_mut();
-            for g in 0..rust.state.groups.len() {
-                for t in 0..rust.state.groups[g].timers.len() {
-                    if rust.state.dismiss(g, t) {
-                        changed.push((g, t));
-                    }
-                }
-            }
-        }
+        let changed = self.as_mut().rust_mut().state.dismiss_all();
         if changed.is_empty() {
             return;
         }
@@ -797,8 +817,13 @@ impl qobject::App {
         self.persist();
         let global_sound = self.state.settings.sound;
         for f in finished {
-            self.as_mut()
-                .timer_finished(qs(&f.group), qs(&f.label), f.sound && global_sound, f.repeating);
+            self.as_mut().timer_finished(
+                f.id as i32,
+                qs(&f.group),
+                qs(&f.label),
+                f.sound && global_sound,
+                f.repeating,
+            );
         }
     }
 }

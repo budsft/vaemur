@@ -52,6 +52,9 @@ QString fromRust(const rust::String &s)
 Integration::Integration(QObject *parent)
     : QObject(parent)
 {
+    m_chimeGap.setSingleShot(true);
+    connect(&m_chimeGap, &QTimer::timeout, this, &Integration::playChimeOnce);
+
     m_timerFd = ::timerfd_create(CLOCK_REALTIME, TFD_NONBLOCK | TFD_CLOEXEC);
     if (m_timerFd >= 0) {
         m_dueNotifier = new QSocketNotifier(m_timerFd, QSocketNotifier::Read, this);
@@ -97,7 +100,7 @@ void Integration::armDue(double epochMs)
     ::timerfd_settime(m_timerFd, TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &spec, nullptr);
 }
 
-void Integration::notify(const QString &summary, const QString &body)
+void Integration::notify(const QString &summary, const QString &body, int timerId)
 {
     QDBusMessage msg = QDBusMessage::createMethodCall(
         QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("/org/freedesktop/Notifications"),
@@ -106,13 +109,15 @@ void Integration::notify(const QString &summary, const QString &body)
     hints.insert(QStringLiteral("desktop-entry"), kService);
     hints.insert(QStringLiteral("urgency"), QVariant::fromValue<uchar>(1));
     hints.insert(QStringLiteral("category"), QStringLiteral("x-kde.timer"));
-    msg << QStringLiteral("Vaemur") << uint(0) << kAppIcon << summary << body
-        << QStringList{QStringLiteral("default"), QStringLiteral("Show")} << hints << int(-1);
+    QStringList actions{QStringLiteral("default"), QStringLiteral("Show")};
+    if (timerId >= 0)
+        actions << QStringLiteral("dismiss") << QStringLiteral("Dismiss");
+    msg << QStringLiteral("Vaemur") << uint(0) << kAppIcon << summary << body << actions << hints << int(-1);
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, timerId](QDBusPendingCallWatcher *w) {
         QDBusPendingReply<uint> reply = *w;
         if (reply.isValid())
-            m_notificationIds.insert(reply.value());
+            m_notifications.insert(reply.value(), timerId);
         w->deleteLater();
     });
 }
@@ -120,12 +125,37 @@ void Integration::notify(const QString &summary, const QString &body)
 void Integration::playChime()
 {
     m_chimesLeft = 2;
-    playChimeOnce();
+    if (!m_chimeProc && !m_chimeGap.isActive())
+        playChimeOnce();
+}
+
+void Integration::setRinging(bool ringing)
+{
+    if (m_ringing == ringing)
+        return;
+    m_ringing = ringing;
+    if (ringing) {
+        if (!m_chimeProc && !m_chimeGap.isActive())
+            playChimeOnce();
+    } else {
+        stopChime();
+    }
+    Q_EMIT ringingChanged();
+}
+
+void Integration::stopChime()
+{
+    m_chimesLeft = 0;
+    m_chimeGap.stop();
+    if (m_chimeProc) {
+        m_chimeProc->kill();
+        m_chimeProc->waitForFinished(500);
+    }
 }
 
 void Integration::playChimeOnce()
 {
-    if (m_chimesLeft-- <= 0)
+    if (!m_ringing && m_chimesLeft-- <= 0)
         return;
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     const QString file = QDir(dir.isEmpty() ? QDir::tempPath() : dir).filePath(QStringLiteral("vaemur-chime.wav"));
@@ -138,11 +168,23 @@ void Integration::playChimeOnce()
         if (exe.isEmpty())
             continue;
         auto *proc = new QProcess(this);
-        connect(proc, &QProcess::finished, this, [this, proc] {
+        m_chimeProc = proc;
+        connect(proc, &QProcess::finished, this, [this, proc](int, QProcess::ExitStatus status) {
             proc->deleteLater();
-            playChimeOnce();
+            m_chimeProc = nullptr;
+            if (status != QProcess::NormalExit)
+                return; // stopped on purpose
+            if (m_ringing)
+                m_chimeGap.start(900); // a breath between rings
+            else
+                playChimeOnce();
         });
-        connect(proc, &QProcess::errorOccurred, proc, &QObject::deleteLater);
+        connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError error) {
+            if (error != QProcess::FailedToStart)
+                return; // finished() follows and cleans up
+            proc->deleteLater();
+            m_chimeProc = nullptr;
+        });
         proc->start(exe, {file});
         return;
     }
@@ -150,16 +192,21 @@ void Integration::playChimeOnce()
 
 void Integration::onActivationToken(uint id, const QString &token)
 {
-    if (m_notificationIds.contains(id))
+    if (m_notifications.contains(id))
         qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
 }
 
 void Integration::onNotificationAction(uint id, const QString &action)
 {
-    if (!m_notificationIds.remove(id))
+    const auto it = m_notifications.constFind(id);
+    if (it == m_notifications.cend())
         return;
+    const int timerId = it.value();
+    m_notifications.erase(it);
     if (action == QLatin1String("default"))
         Q_EMIT activateRequested();
+    else if (action == QLatin1String("dismiss"))
+        Q_EMIT dismissRequested(timerId);
 }
 
 void Integration::Activate(const QString &activationToken)
@@ -202,6 +249,9 @@ void Integration::execSelf(const QStringList &args)
     // Hand the single-instance name over cleanly; the new image claims it.
     auto bus = QDBusConnection::sessionBus();
     setTrayVisible(false);
+    // The new image takes the ringing over; cut this chime so they never
+    // overlap (and so no child is left unreaped).
+    stopChime();
     if (g_ownsService)
         bus.unregisterService(kService);
 
@@ -219,6 +269,8 @@ void Integration::execSelf(const QStringList &args)
     qWarning("vaemur: could not restart itself: %s", std::strerror(errno));
     if (g_ownsService)
         bus.registerService(kService);
+    if (m_ringing)
+        playChimeOnce();
 }
 
 // ===========================================================================
@@ -341,6 +393,10 @@ Background::Background(QObject *parent)
     connect(this, &Integration::due, this, &Background::processDue);
     connect(this, &Integration::activateRequested, this, &Background::openWindow);
     connect(this, &Integration::trayActivated, this, &Background::openWindow);
+    connect(this, &Integration::dismissRequested, this, [this](int timerId) {
+        bg_dismiss(timerId);
+        update(false);
+    });
     processDue();
 }
 
@@ -349,18 +405,24 @@ void Background::processDue()
     const rust::Vec<rust::String> finished = bg_process_due();
     bool chime = false;
     for (const rust::String &line : finished) {
-        // summary \t body \t sound \t notify
+        // summary \t body \t sound \t notify \t dismissId
         const QStringList parts = fromRust(line).split(QLatin1Char('\t'));
-        if (parts.size() < 4)
+        if (parts.size() < 5)
             continue;
         if (parts[3] == QLatin1String("1"))
-            notify(parts[0], parts[1]);
+            notify(parts[0], parts[1], parts[4].toInt());
         chime = chime || parts[2] == QLatin1String("1");
     }
     if (chime)
-        playChime();
-
+        playChime(); // a repeating round; a finish rings below
     armDue(bg_next_due());
+    update(!finished.empty());
+}
+
+void Background::update(bool justFinished)
+{
+    const int ringing = bg_ringing_count();
+    setRinging(ringing > 0);
     const int running = bg_running_count();
     const QStringList featured = fromRust(bg_featured()).split(QLatin1Char('\t'));
     if (featured.size() >= 2) {
@@ -370,14 +432,18 @@ void Background::processDue()
         if (running > 1)
             tip += QStringLiteral(" · %1 running").arg(running);
         setTrayToolTip(tip);
+    } else if (ringing > 0) {
+        setTrayToolTip(ringing == 1 ? QStringLiteral("A timer is done")
+                                    : QStringLiteral("%1 timers are done").arg(ringing));
     }
-    setTrayVisible(running > 0);
+    // While ringing, the tray is the way back to the window to dismiss.
+    setTrayVisible(running > 0 || ringing > 0);
 
-    if (running > 0) {
+    if (running > 0 || ringing > 0) {
         m_idleQuit.stop();
-    } else if (!m_idleQuit.isActive() || !finished.empty()) {
+    } else if (!m_idleQuit.isActive() || justFinished) {
         // Linger after a finish so the notification's "Show" still works.
-        m_idleQuit.start(finished.empty() ? 1500 : 120000);
+        m_idleQuit.start(justFinished ? 120000 : 1500);
     }
 }
 

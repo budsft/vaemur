@@ -9,13 +9,15 @@
 //    costs a few MiB instead of a whole Qt Quick scene.
 #pragma once
 
+#include <QtCore/QHash>
 #include <QtCore/QObject>
-#include <QtCore/QSet>
+#include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QStringList>
 #include <QtCore/QTimer>
 #include <QtQml/qqmlregistration.h>
 
+class QProcess;
 class QSocketNotifier;
 class StatusNotifierItem;
 
@@ -32,10 +34,18 @@ public:
     /// fires right after resume from suspend or a clock change, so a timer
     /// never finishes late. 0 or less disarms.
     Q_INVOKABLE void armDue(double epochMs);
-    Q_INVOKABLE void notify(const QString &summary, const QString &body);
-    /// Plays the chime with PipeWire's or PulseAudio's player, out of
-    /// process, so no audio stack is ever loaded into Vaemur.
+    /// Shows a desktop notification. With a timer id of 0 or more it also
+    /// has a "Dismiss" button, which emits dismissRequested(timerId).
+    Q_INVOKABLE void notify(const QString &summary, const QString &body, int timerId = -1);
+    /// Plays the chime twice (a repeating timer's round). The chime runs in
+    /// PipeWire's or PulseAudio's player, out of process, so no audio stack
+    /// is ever loaded into Vaemur.
     Q_INVOKABLE void playChime();
+
+    /// While ringing, the chime repeats until it is turned off (every
+    /// finished timer dismissed).
+    bool ringing() const { return m_ringing; }
+    void setRinging(bool ringing);
 
     bool trayVisible() const;
     void setTrayVisible(bool visible);
@@ -51,6 +61,8 @@ public Q_SLOTS:
 Q_SIGNALS:
     void due();
     void activateRequested();
+    void dismissRequested(int timerId);
+    void ringingChanged();
     void trayActivated();
     void trayVisibleChanged();
     void trayToolTipChanged();
@@ -61,13 +73,19 @@ private Q_SLOTS:
 
 private:
     void playChimeOnce();
+    void stopChime();
 
     int m_timerFd = -1;
     QSocketNotifier *m_dueNotifier = nullptr;
     StatusNotifierItem *m_tray = nullptr;
     QString m_trayToolTip;
-    QSet<uint> m_notificationIds;
+    /// Our notifications: id -> the timer its Dismiss button acts on (-1
+    /// for none).
+    QHash<uint, int> m_notifications;
+    QPointer<QProcess> m_chimeProc;
+    QTimer m_chimeGap;
     int m_chimesLeft = 0;
+    bool m_ringing = false;
 };
 
 class Native : public Integration
@@ -81,6 +99,7 @@ class Native : public Integration
     Q_PROPERTY(QString devCapture READ devCapture CONSTANT)
     Q_PROPERTY(bool trayVisible READ trayVisible WRITE setTrayVisible NOTIFY trayVisibleChanged)
     Q_PROPERTY(QString trayToolTip READ trayToolTip WRITE setTrayToolTip NOTIFY trayToolTipChanged)
+    Q_PROPERTY(bool ringing READ ringing WRITE setRinging NOTIFY ringingChanged)
 
 public:
     explicit Native(QObject *parent = nullptr);
@@ -106,6 +125,7 @@ public:
 
 private:
     void processDue();
+    void update(bool justFinished);
     void openWindow();
 
     QTimer m_idleQuit;

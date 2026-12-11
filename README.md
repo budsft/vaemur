@@ -7,7 +7,7 @@ A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigam
 - **Start animations.** Ten of them: Ripple Bloom, Comet Sweep, Iris, Ember Burst, Liquid Rise, Aurora Sweep, Orbit Converge, Digit Cascade, Breath and Constellation. You can also pick **Random** (never the same one twice in a row) or **None**. Set one globally in Settings, per group in its template, or per timer.
 - **Views and sizes.** Mini (a small pill showing the soonest timer, optionally kept above other windows), Compact (a narrow list), Regular (a card grid) and Focus (one big timer). Timers come in small, medium and large.
 - **Frameless window.** Rounded corners and no title bar. The close button appears when you hover the top-right corner, and a drag pill appears along the top edge. Showing in the taskbar is optional.
-- **Accurate and light.** Timers finish exactly on the wall clock, even across suspend, with a desktop notification and a chime. Closing the window hands running timers to a tiny background process with a tray icon. Opening Vaemur again brings the window back.
+- **Accurate and light.** Timers finish exactly on the wall clock, even across suspend, with a desktop notification and a chime that keeps ringing until you dismiss the timer (in the app, or with the notification's **Dismiss** button). Closing the window hands running timers to a tiny background process with a tray icon. Opening Vaemur again brings the window back.
 
 ## Compared with KClock
 

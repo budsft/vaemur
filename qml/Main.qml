@@ -149,11 +149,15 @@ Window {
         target: App
         function onNextDueMsChanged() { Native.armDue(App.nextDueMs) }
         function onRunningCountChanged() { quitCheck.restart() }
-        function onTimerFinished(group, label, sound, repeating) {
+        function onRingingCountChanged() { quitCheck.restart() }
+        function onTimerFinished(timerId, group, label, sound, repeating) {
             const name = label || "Timer"
             if (Ui.settings.notify)
                 Native.notify(repeating ? name + " — round done" : name + " is done",
-                              repeating ? group + " · next round started" : group)
+                              repeating ? group + " · next round started" : group,
+                              repeating ? -1 : timerId)
+            // A finished timer keeps ringing (Native.ringing below) until it
+            // is dismissed; this covers a repeating round and the test button.
             if (sound)
                 Native.playChime()
             root.recentFinish = true
@@ -166,6 +170,12 @@ Window {
         target: Native
         function onDue() { App.processDue() }
         function onActivateRequested() { root.showWindow() }
+        function onDismissRequested(timerId) {
+            if (timerId >= 0)
+                App.dismissId(timerId)
+            else
+                App.dismissAll()
+        }
         function onTrayActivated() {
             if (root.visible && root.active)
                 root.hideWindow()
@@ -177,7 +187,12 @@ Window {
     Binding {
         target: Native
         property: "trayVisible"
-        value: App.runningCount > 0
+        value: App.runningCount > 0 || App.ringingCount > 0
+    }
+    Binding {
+        target: Native
+        property: "ringing"
+        value: App.ringingCount > 0
     }
     Binding {
         target: Native
@@ -202,11 +217,12 @@ Window {
     // with none, exit, leaving time after a finish for the notification.
     Timer {
         id: quitCheck
-        interval: App.runningCount > 0 ? 12000 : (root.recentFinish ? 120000 : 1500)
+        readonly property bool busy: App.runningCount > 0 || App.ringingCount > 0
+        interval: busy ? 12000 : (root.recentFinish ? 120000 : 1500)
         onTriggered: {
             if (root.visible || sheet.shown)
                 return
-            if (App.runningCount > 0)
+            if (busy)
                 Native.enterBackground()
             else
                 Ui.quit()

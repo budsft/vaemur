@@ -15,7 +15,7 @@
       <li>Mini, Compact, Regular and Focus views, and three timer sizes</li>
       <li>Frameless window with rounded corners and hidden controls</li>
       <li>Keeps counting in a tiny background process when the window is closed</li>
-      <li>Exact finishes, even across suspend, with a notification and a chime</li>
+      <li>Exact finishes, even across suspend, with a notification and a chime that rings until dismissed</li>
     </ul>
   </description>
   <launchable type="desktop-id">io.github.budsft.vaemur.desktop</launchable>

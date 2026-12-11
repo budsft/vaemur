@@ -112,7 +112,7 @@ ColumnLayout {
                 text: "Test"
                 icon.name: "media-playback-start"
                 flat: true
-                onClicked: App.timerFinished(Ui.group.name, "Test", true, false)
+                onClicked: App.timerFinished(-1, Ui.group.name, "Test", true, false)
             }
         }
         QQC2.Switch {

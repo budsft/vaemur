@@ -32,13 +32,20 @@ pub fn finished_text(label: &str, group: &str, repeating: bool) -> (String, Stri
     }
 }
 
+fn save(s: &State) {
+    if let Err(e) = store::save(&store::default_path(), s) {
+        eprintln!("vaemur: could not save state: {e}");
+    }
+}
+
+/// One line per finished timer: summary, body, sound (0/1), notify (0/1)
+/// and the id a "Dismiss" button acts on (-1 for a repeating timer, which
+/// keeps running), separated by tabs.
 pub fn bg_process_due() -> Vec<String> {
     with_state(|s| {
         let (changed, finished) = s.process_due(now_ms());
         if !changed.is_empty() {
-            if let Err(e) = store::save(&store::default_path(), s) {
-                eprintln!("vaemur: could not save state: {e}");
-            }
+            save(s);
         }
         let (sound, notify) = (s.settings.sound, s.settings.notify);
         finished
@@ -46,11 +53,12 @@ pub fn bg_process_due() -> Vec<String> {
             .map(|f| {
                 let (summary, body) = finished_text(&f.label, &f.group, f.repeating);
                 format!(
-                    "{}\t{}\t{}\t{}",
+                    "{}\t{}\t{}\t{}\t{}",
                     clean(&summary),
                     clean(&body),
                     u8::from(f.sound && sound),
-                    u8::from(notify)
+                    u8::from(notify),
+                    if f.repeating { -1 } else { i64::from(f.id) }
                 )
             })
             .collect()
@@ -63,6 +71,24 @@ pub fn bg_next_due() -> f64 {
 
 pub fn bg_running_count() -> i32 {
     with_state(|s| s.count_state(1) as i32)
+}
+
+pub fn bg_ringing_count() -> i32 {
+    with_state(|s| s.ringing_count() as i32)
+}
+
+/// Dismisses one finished timer by id, or every finished timer when `id`
+/// is negative.
+pub fn bg_dismiss(id: i32) {
+    with_state(|s| {
+        let changed = match u32::try_from(id) {
+            Ok(id) => s.find(id).is_some_and(|(g, t)| s.dismiss(g, t)),
+            Err(_) => !s.dismiss_all().is_empty(),
+        };
+        if changed {
+            save(s);
+        }
+    })
 }
 
 pub fn bg_featured() -> String {
