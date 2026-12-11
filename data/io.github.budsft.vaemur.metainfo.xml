@@ -69,6 +69,17 @@
     <binary>vaemur</binary>
   </provides>
   <releases>
+    <release version="0.2.1" date="2026-12-11">
+      <description>
+        <p>Livelier digits and colors of your own:</p>
+        <ul>
+          <li>Digit motion: the time's digits roll, flip, dissolve, drop, turn on a drum or decode as they change, chosen globally, per template or per timer</li>
+          <li>Any timer can have its own color, or no color at all for a plain gray look; groups can have no color too</li>
+          <li>Long routines scroll in a compact step list instead of stretching the timer editor</li>
+          <li>Icons on light colors stay readable</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-10">
       <description>
         <p>Make every timer your own:</p>
