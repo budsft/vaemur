@@ -176,6 +176,9 @@ pub mod qobject {
         /// The same for a group's template.
         #[qinvokable]
         fn set_template_digits(self: Pin<&mut App>, group: i32, style: &QString);
+        /// Sets a timer's color: "#rrggbb", "none" or "inherit" (its group's).
+        #[qinvokable]
+        fn set_timer_color(self: Pin<&mut App>, group: i32, row: i32, color: &QString);
         /// Sets a timer's progress style: a style, "random" or "inherit".
         #[qinvokable]
         fn set_timer_progress(self: Pin<&mut App>, group: i32, row: i32, style: &QString);
@@ -271,6 +274,7 @@ const ROLE_ROUTINE: i32 = 0x010F;
 const ROLE_STEP: i32 = 0x0110;
 const ROLE_ROUND: i32 = 0x0111;
 const ROLE_DIGITS: i32 = 0x0112;
+const ROLE_COLOR: i32 = 0x0113;
 
 pub struct AppRust {
     current_group: i32,
@@ -394,6 +398,7 @@ impl qobject::App {
             ROLE_STEP => QVariant::from(&(t.step as i32)),
             ROLE_ROUND => QVariant::from(&(t.round as i32)),
             ROLE_DIGITS => QVariant::from(&qs(&t.digits)),
+            ROLE_COLOR => QVariant::from(&qs(&t.color)),
             _ => QVariant::default(),
         }
     }
@@ -420,6 +425,7 @@ impl qobject::App {
             (ROLE_STEP, "stepIndex"),
             (ROLE_ROUND, "round"),
             (ROLE_DIGITS, "digitStyle"),
+            (ROLE_COLOR, "colorChoice"),
         ] {
             roles.insert(role, QByteArray::from(name));
         }
@@ -486,7 +492,7 @@ impl qobject::App {
                     "group": gi,
                     "row": ti,
                     "groupName": g.name,
-                    "accent": g.accent,
+                    "accent": t.color_in(g),
                     "icon": g.icon,
                     "label": t.label,
                     "state": t.state.code(),
@@ -612,7 +618,10 @@ impl qobject::App {
             };
             g.name = name.to_string().trim().to_owned();
             g.icon = icon.to_string();
-            g.accent = accent.to_string();
+            let accent = accent.to_string();
+            if crate::model::valid_color(&accent, false) {
+                g.accent = accent;
+            }
         }
         self.as_mut().refresh(false);
         self.persist();
@@ -773,6 +782,11 @@ impl qobject::App {
         }
         self.as_mut().refresh(false);
         self.persist();
+    }
+
+    pub fn set_timer_color(self: Pin<&mut Self>, group: i32, row: i32, color: &QString) {
+        let color = color.to_string();
+        self.timer_action(group, row, |s, g, t, _| s.set_timer_color(g, t, &color));
     }
 
     pub fn set_timer_progress(self: Pin<&mut Self>, group: i32, row: i32, style: &QString) {
@@ -1105,6 +1119,7 @@ impl qobject::App {
                 "progress": t.progress,
                 "card": t.card,
                 "digits": t.digits,
+                "color": t.color,
                 "routine": t.routine(),
                 "state": t.state.code(),
             })

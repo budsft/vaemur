@@ -12,7 +12,7 @@ Item {
     readonly property bool running: has && f.state === 1
     readonly property bool finished: has && f.state === 3
     readonly property double leftMs: !has ? 0 : (running ? Math.max(0, f.endMs - Clock.now) : f.remainingMs)
-    readonly property color accent: has ? f.accent : Ui.accent
+    readonly property color accent: has ? Ui.accentColor(f.accent) : Ui.accent
     readonly property string startKey: has ? f.id + ":" + f.startSerial : ""
 
     onStartKeyChanged: {

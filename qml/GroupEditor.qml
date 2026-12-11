@@ -32,7 +32,7 @@ ColumnLayout {
     SheetHeader {
         title: page.isNew ? "New group" : "Edit group"
         icon: Util.iconSource(icons.value)
-        accent: accents.value
+        accent: Ui.accentColor(accents.value)
     }
 
     Kirigami.FormLayout {
@@ -51,13 +51,14 @@ ColumnLayout {
             Kirigami.FormData.label: "Icon:"
             Layout.preferredWidth: 6 * 46
             value: page.g ? page.g.icon : "general"
-            accent: accents.value
+            accent: Ui.accentColor(accents.value)
         }
         AccentPicker {
             id: accents
             Kirigami.FormData.label: "Color:"
             Layout.preferredWidth: 6 * 36
-            value: page.g ? page.g.accent : Util.accents[Ui.groups.length % Util.accents.length]
+            allowNone: true
+            value: page.g ? page.g.accentKey : Util.accents[Ui.groups.length % Util.accents.length]
         }
     }
 

@@ -146,7 +146,7 @@ ColumnLayout {
             id: chipText
             anchors.centerIn: parent
             text: chip.label
-            color: chip.selected ? "white" : Kirigami.Theme.textColor
+            color: chip.selected ? Util.ink(Ui.accent) : Kirigami.Theme.textColor
             font.pixelSize: 12
         }
         HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }

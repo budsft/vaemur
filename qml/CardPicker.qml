@@ -9,6 +9,8 @@ RowLayout {
 
     property string value: "inherit"
     property bool allowInherit: true
+    /// The color the preview is drawn in.
+    property color accent: Ui.accent
     /// What "Default" resolves to, shown in its label and in the preview.
     property string inheritsFrom: Ui.settings.card_look
     readonly property var options: (allowInherit
@@ -34,6 +36,7 @@ RowLayout {
         Layout.preferredHeight: 48
         showDial: false
         live: true
+        accent: cp.accent
         look: Util.resolveCard(cp.value, "inherit", cp.inheritsFrom, cp.shuffle)
     }
 }

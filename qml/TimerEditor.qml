@@ -16,6 +16,8 @@ EditorShell {
 
     title: isNew ? "New timer in " + Ui.group.name : "Edit timer"
     icon: Util.iconSource(Ui.group.icon)
+    // The editor takes on the color being picked.
+    accent: colorPick.value === "inherit" ? Ui.group.accent : Ui.accentColor(colorPick.value)
     tabs: [{ name: "Timer", icon: "chronometer" },
            { name: "Look", icon: "preferences-desktop-theme" },
            { name: "When done", icon: "preferences-desktop-notification-bell" }]
@@ -36,6 +38,7 @@ EditorShell {
             App.setTimerProgress(g, r, progressStyle.value)
             App.setTimerCard(g, r, cardLook.value)
             App.setTimerDigits(g, r, digits.value)
+            App.setTimerColor(g, r, colorPick.value)
             if (start && routineJson)
                 App.toggle(g, r)
         }
@@ -89,12 +92,23 @@ EditorShell {
     // -- Look --------------------------------------------------------------
     Kirigami.FormLayout {
         wideMode: true
+        AccentPicker {
+            id: colorPick
+            Kirigami.FormData.label: "Color:"
+            // Group, No color and five colors, then the other five.
+            Layout.preferredWidth: 340
+            allowInherit: true
+            allowNone: true
+            inheritColor: Ui.group.accent
+            value: page.existing ? page.existing.color : "inherit"
+        }
         AnimationPicker {
             id: anim
             Kirigami.FormData.label: "Start animation:"
             Layout.fillWidth: true
             value: page.existing ? page.existing.animation : "inherit"
             inheritsFrom: page.tpl.animation !== "inherit" ? page.tpl.animation : Ui.settings.animation
+            accent: page.accent
         }
         ProgressPicker {
             id: progressStyle
@@ -102,6 +116,7 @@ EditorShell {
             Layout.fillWidth: true
             value: page.existing ? page.existing.progress : (page.tpl.progress || "inherit")
             inheritsFrom: page.tpl.progress && page.tpl.progress !== "inherit" ? page.tpl.progress : Ui.settings.progress
+            accent: page.accent
         }
         CardPicker {
             id: cardLook
@@ -109,6 +124,7 @@ EditorShell {
             Layout.fillWidth: true
             value: page.existing ? page.existing.card : (page.tpl.card || "inherit")
             inheritsFrom: page.tpl.card && page.tpl.card !== "inherit" ? page.tpl.card : Ui.settings.card_look
+            accent: page.accent
         }
         DigitPicker {
             id: digits
@@ -116,6 +132,7 @@ EditorShell {
             Layout.fillWidth: true
             value: page.existing ? page.existing.digits : (page.tpl.digits || "inherit")
             inheritsFrom: page.tpl.digits && page.tpl.digits !== "inherit" ? page.tpl.digits : Ui.settings.digits
+            accent: page.accent
         }
     }
 

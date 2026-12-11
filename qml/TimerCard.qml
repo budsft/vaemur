@@ -39,9 +39,9 @@ TimerItem {
         anchors.margins: 6
         visible: card.dragging
         radius: 20 * card.s
-        color: Qt.alpha(Ui.accent, 0.07)
+        color: Qt.alpha(card.accent, 0.07)
         border.width: 1.5
-        border.color: Qt.alpha(Ui.accent, 0.45)
+        border.color: Qt.alpha(card.accent, 0.45)
     }
 
     Rectangle {
@@ -79,6 +79,7 @@ TimerItem {
             active: card.shownCard !== "plain"
             sourceComponent: CardFx {
                 look: card.shownCard
+                color: card.lookColor
                 radius: bg.radius
                 level: card.fraction
                 live: card.running && Ui.motion > 0
@@ -143,6 +144,7 @@ TimerItem {
             spanMs: card.spanMs
             progressStyle: card.shownProgress
             digitStyle: card.shownDigits
+            accent: card.accent
 
             TapHandler { onTapped: card.primary() }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -169,8 +171,8 @@ TimerItem {
             IconButton {
                 anchors.verticalCenter: parent.verticalCenter
                 size: 42 * card.s
-                fill: Ui.accent
-                iconColor: "white"
+                fill: card.accent
+                iconColor: Util.ink(card.accent)
                 icon: card.finished ? "dialog-ok-apply" : card.running ? "media-playback-pause" : "media-playback-start"
                 tip: card.finished ? "Dismiss" : card.running ? "Pause" : "Start"
                 onClicked: card.primary()
@@ -193,7 +195,7 @@ TimerItem {
             radius: bg.radius
             color: card.hovered && card.shownCard !== "plain" && !bg.aloft ? Qt.alpha("white", 0.05) : "transparent"
             border.width: card.finished || bg.aloft ? 1.5 : 1
-            border.color: card.finished || bg.aloft ? Ui.accent
+            border.color: card.finished || bg.aloft ? card.accent
                         : Qt.alpha(Kirigami.Theme.textColor, card.hovered ? 0.14 : (card.shownCard !== "plain" ? 0.1 : 0.06))
         }
     }

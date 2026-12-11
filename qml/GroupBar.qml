@@ -64,13 +64,13 @@ Item {
                             height: 18
                             source: Util.iconSource(chip.g.icon)
                             isMask: true
-                            color: chip.active ? "white" : chip.g.accent
+                            color: chip.active ? Util.ink(chip.g.accent) : chip.g.accent
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: !chip.iconOnly
                             text: chip.g.name
-                            color: chip.active ? "white" : Kirigami.Theme.textColor
+                            color: chip.active ? Util.ink(chip.g.accent) : Kirigami.Theme.textColor
                             font.pixelSize: 13
                             font.weight: chip.active ? Font.DemiBold : Font.Normal
                         }
@@ -84,7 +84,7 @@ Item {
                         radius: 3.5
                         x: parent.width - 10
                         y: 4
-                        color: chip.g.finished > 0 ? "#ef4444" : (chip.active ? "white" : chip.g.accent)
+                        color: chip.g.finished > 0 ? "#ef4444" : (chip.active ? Util.ink(chip.g.accent) : chip.g.accent)
                         border.width: 1.5
                         border.color: Kirigami.Theme.backgroundColor
                     }

@@ -24,7 +24,7 @@ Flow {
                 height: 22
                 source: Util.iconSource(modelData.key)
                 isMask: true
-                color: parent.selected ? "white" : ip.accent
+                color: parent.selected ? Util.ink(ip.accent) : ip.accent
             }
             HoverHandler { id: iconHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: ip.value = modelData.key }

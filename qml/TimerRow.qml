@@ -36,9 +36,9 @@ TimerItem {
         anchors.bottomMargin: 3
         visible: row.dragging
         radius: 14 * row.s
-        color: Qt.alpha(Ui.accent, 0.07)
+        color: Qt.alpha(row.accent, 0.07)
         border.width: 1.5
-        border.color: Qt.alpha(Ui.accent, 0.45)
+        border.color: Qt.alpha(row.accent, 0.45)
     }
 
     Rectangle {
@@ -71,6 +71,7 @@ TimerItem {
             active: row.shownCard !== "plain"
             sourceComponent: CardFx {
                 look: row.shownCard
+                color: row.lookColor
                 radius: bg.radius
                 level: row.fraction
                 live: row.running && Ui.motion > 0
@@ -101,6 +102,7 @@ TimerItem {
             finished: row.finished
             timeText: row.timeText
             progressStyle: row.shownProgress
+            accent: row.accent
             breathMode: row.breathMode
             endMs: row.endMs
             spanMs: row.spanMs
@@ -110,7 +112,7 @@ TimerItem {
                 width: parent.width * 0.42
                 height: width
                 isMask: true
-                color: Ui.accent
+                color: row.accent
                 source: row.finished ? "dialog-ok-apply" : row.running ? "media-playback-pause" : "media-playback-start"
                 opacity: dialHover.hovered || !row.running ? 1 : 0.0
             }
@@ -137,7 +139,7 @@ TimerItem {
                 width: parent.width
                 text: row.subtitle + (row.repeat && !row.isRoutine ? " · repeats" : "")
                 elide: Text.ElideRight
-                color: row.finished || row.subtitleStrong ? Ui.accent : Kirigami.Theme.disabledTextColor
+                color: row.finished || row.subtitleStrong ? row.accent : Kirigami.Theme.disabledTextColor
                 font.weight: row.subtitleStrong ? Font.DemiBold : Font.Normal
                 font.pixelSize: 11 * row.s
             }
@@ -149,8 +151,8 @@ TimerItem {
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             text: dial.shownTime
-            color: row.finished ? Ui.accent : Kirigami.Theme.textColor
-            accent: Ui.accent
+            color: row.finished ? row.accent : Kirigami.Theme.textColor
+            accent: row.accent
             style: row.shownDigits
             font.pixelSize: 22 * row.s
             font.weight: Font.Medium
@@ -184,7 +186,7 @@ TimerItem {
             radius: bg.radius
             color: row.hovered && row.shownCard !== "plain" && !bg.aloft ? Qt.alpha("white", 0.05) : "transparent"
             border.width: row.finished || bg.aloft ? 1.5 : (row.shownCard !== "plain" ? 1 : 0)
-            border.color: row.finished || bg.aloft ? Ui.accent : Qt.alpha(Kirigami.Theme.textColor, 0.1)
+            border.color: row.finished || bg.aloft ? row.accent : Qt.alpha(Kirigami.Theme.textColor, 0.1)
         }
     }
 

@@ -11,6 +11,7 @@ A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigam
 </picture>
 
 - **Timer groups.** Keep timers in groups such as General, Cooking, Study or Work, each with its own icon and color. Add, rename, reorder and delete groups from the chips at the top.
+- **Colors.** A timer takes its group's color unless you give it its own in the editor's **Look** tab. **No color** (for a timer or a whole group) drops the color for a plain gray look that follows your light or dark theme.
 - **Templates.** Every group has a timer template: name, duration, start animation, repeat, chime, and "start right away". The **+** button opens a new timer filled in from it; right-click or hold **+** to edit the template itself. `N` adds a template timer straight away. Right-click a group tab to edit the group (name, icon, color) or its template.
 - **Quick durations.** The duration wheels have −/+ 1 min and 10 s buttons beside them (hold to repeat) and one-tap presets underneath, seconds included. Edit the presets in **Settings › Presets**, or keep the time shown with the editor's **+ Keep** chip.
 - **Start animations.** Ten of them: Ripple Bloom, Comet Sweep, Iris, Ember Burst, Liquid Rise, Aurora Sweep, Orbit Converge, Digit Cascade, Breath and Constellation. You can also pick **Random** (never the same one twice in a row) or **None**. Set one globally in Settings, per group in its template, or per timer.

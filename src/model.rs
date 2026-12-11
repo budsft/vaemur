@@ -108,6 +108,24 @@ pub fn valid_card(choice: &str, allow_inherit: bool) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// Colors
+// ---------------------------------------------------------------------------
+
+/// The accent a group, or a timer of its own, is drawn in: "#rrggbb", or
+/// "none" for no color at all (a neutral gray that follows the theme). A
+/// timer's may also be "inherit": its group's.
+pub const NO_COLOR: &str = "none";
+
+/// The color new groups get when none is given.
+pub const DEFAULT_ACCENT: &str = "#8b5cf6";
+
+pub fn valid_color(choice: &str, allow_inherit: bool) -> bool {
+    choice == NO_COLOR
+        || (allow_inherit && choice == "inherit")
+        || (choice.len() == 7 && choice.starts_with('#') && choice[1..].chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+// ---------------------------------------------------------------------------
 // Digit motion
 // ---------------------------------------------------------------------------
 
@@ -409,6 +427,9 @@ pub struct Timer {
     /// A digit style, "random" or "inherit" (the group template's).
     #[serde(default = "inherit")]
     pub digits: String,
+    /// "#rrggbb", "none" or "inherit" (the group's color).
+    #[serde(default = "inherit")]
+    pub color: String,
     #[serde(flatten)]
     pub state: TimerState,
     /// Steps to play instead of one countdown.
@@ -469,6 +490,15 @@ impl Timer {
             self.span_ms
         } else {
             self.step_duration()
+        }
+    }
+
+    /// The color this timer is drawn in: its own, or else its group's.
+    pub fn color_in<'a>(&'a self, group: &'a Group) -> &'a str {
+        if self.color == "inherit" {
+            &group.accent
+        } else {
+            &self.color
         }
     }
 
@@ -745,6 +775,9 @@ impl State {
             self.settings.digits = default_digits();
         }
         for g in &mut self.groups {
+            if !valid_color(&g.accent, false) {
+                g.accent = DEFAULT_ACCENT.into();
+            }
             g.template.duration_ms = clamp_duration(g.template.duration_ms);
             if !valid_chime(&g.template.chime, true) {
                 g.template.chime = inherit();
@@ -772,6 +805,9 @@ impl State {
                 if !valid_digits(&t.digits, true) {
                     t.digits = inherit();
                 }
+                if !valid_color(&t.color, true) {
+                    t.color = inherit();
+                }
                 if !t.ring.is_empty() && !CHIMES.contains(&t.ring.as_str()) {
                     t.ring = default_chime();
                 }
@@ -782,6 +818,11 @@ impl State {
     // -- groups -------------------------------------------------------------
 
     pub fn add_group(&mut self, name: &str, icon: &str, accent: &str) -> usize {
+        let accent = if valid_color(accent, false) {
+            accent
+        } else {
+            DEFAULT_ACCENT
+        };
         let id = self.new_id();
         self.groups.push(Group {
             id,
@@ -877,6 +918,7 @@ impl State {
             progress: inherit(),
             card: inherit(),
             digits: inherit(),
+            color: inherit(),
             state: TimerState::Idle,
             routine: None,
             step: 0,
@@ -1034,6 +1076,17 @@ impl State {
         match self.timer_mut(g, t) {
             Some(timer) if valid_digits(style, true) => {
                 timer.digits = style.to_owned();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Sets a timer's color ("#rrggbb", "none" or "inherit").
+    pub fn set_timer_color(&mut self, g: usize, t: usize, color: &str) -> bool {
+        match self.timer_mut(g, t) {
+            Some(timer) if valid_color(color, true) => {
+                timer.color = color.to_ascii_lowercase();
                 true
             }
             _ => false,
@@ -1696,6 +1749,46 @@ mod tests {
         assert_eq!(s.settings.card, "plain");
         let json = serde_json::to_string(&s.settings).unwrap();
         assert!(json.contains("\"card_look\":\"plain\""), "{json}");
+    }
+
+    #[test]
+    fn timer_colors_override_the_group_or_inherit_it() {
+        let mut s = state();
+        let a = s.add_from_template(0, 0).unwrap();
+        let t = &s.groups[0].timers[a];
+        assert_eq!(t.color, "inherit");
+        assert_eq!(
+            t.color_in(&s.groups[0]),
+            s.groups[0].accent,
+            "the group's color by default"
+        );
+        assert!(s.set_timer_color(0, a, "#EC4899"));
+        assert_eq!(s.groups[0].timers[a].color, "#ec4899");
+        assert!(s.set_timer_color(0, a, "none"), "no color at all");
+        assert_eq!(s.groups[0].timers[a].color_in(&s.groups[0]), "none");
+        assert!(!s.set_timer_color(0, a, "pink"));
+        assert!(!s.set_timer_color(0, a, "#12345"));
+        assert_eq!(s.groups[0].timers[a].color, "none", "a bad color changes nothing");
+        // A timer moved to another group keeps its own color, or takes the
+        // new group's.
+        let b = s.add_from_template(0, 0).unwrap();
+        let (moved, kept) = (
+            s.move_timer_to_group(0, b, 1).unwrap(),
+            s.move_timer_to_group(0, a, 1).unwrap(),
+        );
+        assert_eq!(s.groups[1].timers[moved].color_in(&s.groups[1]), s.groups[1].accent);
+        assert_eq!(s.groups[1].timers[kept].color_in(&s.groups[1]), "none");
+        // Groups can have no color too; anything unreadable is cleaned up.
+        let g = s.add_group("Plain", "general", "none");
+        assert_eq!(s.groups[g].accent, "none");
+        s.groups[0].accent = "teal".into();
+        s.groups[1].timers[moved].color = "#zzzzzz".into();
+        s.normalize();
+        assert_eq!(s.groups[0].accent, DEFAULT_ACCENT);
+        assert_eq!(s.groups[1].timers[moved].color, "inherit");
+        // Older configs have no timer colors.
+        let old: Timer = serde_json::from_str(r#"{"id":1,"label":"x","duration_ms":1000,"state":"idle"}"#).unwrap();
+        assert_eq!(old.color, "inherit");
     }
 
     #[test]

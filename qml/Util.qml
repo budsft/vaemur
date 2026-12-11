@@ -200,6 +200,15 @@ QtObject {
         return progressStyles.some(s => s.key === k) ? k : "classic"
     }
 
+    /// White or near-black, whichever reads better on a fill of `c` (icons
+    /// and text on an accent: light ones such as yellow, or "no color" in a
+    /// dark theme, take dark ink).
+    function ink(c) {
+        const lin = v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+        const l = 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
+        return l > 0.42 ? "#1b1e20" : "white"
+    }
+
     /// The accent turned a little around the color wheel, for two-tone effects.
     function shiftHue(c, turn) {
         if (c.hslHue < 0)

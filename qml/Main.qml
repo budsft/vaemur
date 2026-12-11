@@ -260,6 +260,13 @@ Window {
         border.color: Qt.alpha(Kirigami.Theme.textColor, 0.14)
         Behavior on radius { NumberAnimation { duration: 150 } }
 
+        // "No color" follows the theme.
+        Binding {
+            target: Ui
+            property: "neutral"
+            value: Qt.tint(frame.Kirigami.Theme.backgroundColor, Qt.alpha(frame.Kirigami.Theme.textColor, 0.66))
+        }
+
         // Full-window hover tracking drives the hidden chrome.
         HoverHandler {
             id: windowHover
