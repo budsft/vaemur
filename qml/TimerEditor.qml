@@ -35,6 +35,7 @@ EditorShell {
             App.setTimerChime(g, r, chime.value)
             App.setTimerProgress(g, r, progressStyle.value)
             App.setTimerCard(g, r, cardLook.value)
+            App.setTimerDigits(g, r, digits.value)
             if (start && routineJson)
                 App.toggle(g, r)
         }
@@ -108,6 +109,13 @@ EditorShell {
             Layout.fillWidth: true
             value: page.existing ? page.existing.card : (page.tpl.card || "inherit")
             inheritsFrom: page.tpl.card && page.tpl.card !== "inherit" ? page.tpl.card : Ui.settings.card_look
+        }
+        DigitPicker {
+            id: digits
+            Kirigami.FormData.label: "Digit motion:"
+            Layout.fillWidth: true
+            value: page.existing ? page.existing.digits : (page.tpl.digits || "inherit")
+            inheritsFrom: page.tpl.digits && page.tpl.digits !== "inherit" ? page.tpl.digits : Ui.settings.digits
         }
     }
 

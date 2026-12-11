@@ -29,6 +29,8 @@ Item {
     required property string routineJson
     required property int stepIndex
     required property int round
+    /// A digit style, "random" or "inherit" (the template's).
+    required property string digitStyle
 
     property Dial dialItem: null
     /// Set while the timer is being dragged to a new place (TimerDrag).
@@ -61,6 +63,12 @@ Item {
         const g = Ui.groups[group]
         return Util.resolveProgress(progressStyle, g ? g.template.progress : "inherit",
                                     Ui.settings.progress, timerId * 7 + startSerial)
+    }
+    /// The digit style this timer shows (Default and Random resolved).
+    readonly property string shownDigits: {
+        const g = Ui.groups[group]
+        return Util.resolveDigits(digitStyle, g ? g.template.digits : "inherit",
+                                  Ui.settings.digits, timerId * 5 + startSerial)
     }
     readonly property var routine: routineJson.length > 0 ? JSON.parse(routineJson) : null
     readonly property bool isRoutine: routine !== null
@@ -110,8 +118,13 @@ Item {
     function openFocus() { Ui.focusTimer(index) }
     function duplicate() {
         const r = App.addCustomTimer(group, label, durationMs, animation, repeat, sound, false)
-        if (r >= 0 && isRoutine)
+        if (r < 0)
+            return
+        if (isRoutine)
             App.setTimerRoutine(group, r, routineJson)
+        App.setTimerProgress(group, r, progressStyle)
+        App.setTimerCard(group, r, cardLook)
+        App.setTimerDigits(group, r, digitStyle)
     }
     function primary() { finished ? dismiss() : toggle() }
     function skipStep() { App.skipStep(group, index) }

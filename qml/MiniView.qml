@@ -111,7 +111,7 @@ Item {
         }
     }
 
-    Text {
+    TimeText {
         id: time
         anchors.right: parent.right
         anchors.rightMargin: 30
@@ -119,6 +119,9 @@ Item {
         visible: mini.has
         text: mini.finished ? "0:00" : Util.formatMs(mini.leftMs)
         color: mini.finished ? mini.accent : Kirigami.Theme.textColor
+        accent: mini.accent
+        style: Util.resolveDigits(mini.has ? mini.f.digits : "inherit", mini.has ? mini.f.templateDigits : "inherit",
+                                  Ui.settings.digits, mini.has ? mini.f.id * 5 + mini.f.startSerial : 0)
         font.pixelSize: 26
         font.weight: Font.Medium
         font.features: { "tnum": 1 }

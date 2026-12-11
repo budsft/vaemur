@@ -39,6 +39,8 @@ Item {
     property bool showText: true
     /// "classic" (the still ring) or an animated style (ProgressFx.qml).
     property string progressStyle: "classic"
+    /// How the time's digits change (TimeText): a style, Random resolved.
+    property string digitStyle: Util.resolveDigits("inherit", "inherit", Ui.settings.digits, 0)
     readonly property bool fancy: progressStyle.length > 0 && progressStyle !== "classic"
     /// A shape (hourglass, moon...) instead of a ring.
     readonly property bool isShape: Util.progressIsShape(progressStyle)
@@ -222,11 +224,13 @@ Item {
         opacity: sa.contentOpacity
         scale: sa.contentScale
 
-        Text {
+        TimeText {
             id: timeLabel
             anchors.horizontalCenter: parent.horizontalCenter
             text: dial.shownTime
             color: Kirigami.Theme.textColor
+            accent: dial.accent
+            style: dial.digitStyle
             font.pixelSize: Math.max(10, dial.width * (dial.textBelow ? (dial.shownTime.length > 5 ? 0.12 : 0.15)
                                                                   : (dial.shownTime.length > 5 ? 0.19 : 0.235)) * dial.textScale)
             font.weight: Font.Medium

@@ -147,6 +147,40 @@ QtObject {
         return cardLooks.some(c => c.key === k) ? k : "plain"
     }
 
+    // Keep in step with DIGIT_STYLES in src/model.rs. `ms` is how long a
+    // change takes (at Plasma's normal animation speed).
+    readonly property var digitStyles: [
+        { key: "none", name: "None", hint: "Digits change at once", ms: 0 },
+        { key: "roll", name: "Roll", hint: "Digits roll past like an odometer", ms: 420 },
+        { key: "flip", name: "Flip", hint: "Split-flap halves fold down", ms: 480 },
+        { key: "fade", name: "Dissolve", hint: "Each digit melts into the next", ms: 420 },
+        { key: "drop", name: "Drop", hint: "New digits drop in with a bounce; old ones tip away", ms: 560 },
+        { key: "drum", name: "Drum", hint: "Digits printed round a turning drum", ms: 460 },
+        { key: "decode", name: "Decode", hint: "Digits flicker through numbers, then lock in", ms: 420 }
+    ]
+
+    function digitInfo(key) {
+        for (const d of digitStyles) if (d.key === key) return d
+        return digitStyles[1]
+    }
+    function digitName(key) {
+        if (key === "random") return "Random"
+        if (key === "inherit") return "Default"
+        return digitInfo(key).name
+    }
+
+    /// The digit style a timer shows: its own choice, else its group
+    /// template's, else the global one. Random picks a moving style from
+    /// `seed`, so a timer keeps one style per start.
+    function resolveDigits(own, template, global, seed) {
+        let k = own && own !== "inherit" ? own : (template && template !== "inherit" ? template : global)
+        if (k === "random") {
+            const n = digitStyles.length - 1
+            return digitStyles[1 + ((Math.abs(Math.floor(seed)) % n) + n) % n].key
+        }
+        return digitStyles.some(d => d.key === k) ? k : "roll"
+    }
+
     function progressName(key) {
         if (key === "random") return "Random"
         if (key === "inherit") return "Default"

@@ -26,6 +26,7 @@ EditorShell {
         App.setTemplateChime(page.groupIndex, chime.value)
         App.setTemplateProgress(page.groupIndex, progressStyle.value)
         App.setTemplateCard(page.groupIndex, cardLook.value)
+        App.setTemplateDigits(page.groupIndex, digits.value)
         App.setTemplateRoutine(page.groupIndex,
                                routineSwitch.routine && routineLoader.item ? routineLoader.item.json() : "")
         if (addTimer) {
@@ -106,6 +107,12 @@ EditorShell {
             Kirigami.FormData.label: "Card look:"
             Layout.fillWidth: true
             value: page.tpl.card || "inherit"
+        }
+        DigitPicker {
+            id: digits
+            Kirigami.FormData.label: "Digit motion:"
+            Layout.fillWidth: true
+            value: page.tpl.digits || "inherit"
         }
     }
 
