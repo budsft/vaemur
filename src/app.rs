@@ -158,6 +158,9 @@ pub mod qobject {
         /// The same for a group's template.
         #[qinvokable]
         fn set_template_routine(self: Pin<&mut App>, group: i32, json: &QString);
+        /// Adds time to a timer by id (a snooze from its notification).
+        #[qinvokable]
+        fn add_time_id(self: Pin<&mut App>, timer_id: i32, ms: f64);
         /// Jumps a routine to its next step.
         #[qinvokable]
         fn skip_step(self: Pin<&mut App>, group: i32, row: i32);
@@ -703,6 +706,13 @@ impl qobject::App {
         }
         self.as_mut().refresh(false);
         self.persist();
+    }
+
+    pub fn add_time_id(self: Pin<&mut Self>, timer_id: i32, ms: f64) {
+        let Some((g, t)) = u32::try_from(timer_id).ok().and_then(|id| self.state.find(id)) else {
+            return;
+        };
+        self.add_time(g as i32, t as i32, ms);
     }
 
     pub fn skip_step(mut self: Pin<&mut Self>, group: i32, row: i32) {

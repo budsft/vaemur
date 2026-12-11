@@ -101,6 +101,17 @@ pub fn bg_dismiss(id: i32) {
     })
 }
 
+pub fn bg_snooze(id: i32, ms: i32) {
+    with_state(|s| {
+        let Ok(id) = u32::try_from(id) else { return };
+        if let Some((g, t)) = s.find(id) {
+            if s.add_time(g, t, i64::from(ms), now_ms()) {
+                save(s);
+            }
+        }
+    })
+}
+
 pub fn bg_featured() -> String {
     with_state(|s| match s.featured() {
         Some((g, t)) => {

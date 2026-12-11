@@ -13,7 +13,7 @@ A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigam
 - **Card looks.** Fill a timer's card (or compact row) with a look: Plain, Glass, Silk, Tide (water that drains as time runs down), Night sky, Synthwave, Blueprint, Topography or Bokeh. Dark looks switch the card to light text, and looks frame the dial. Still looks cost nothing; the moving ones animate only while their timer runs. Set one globally in Settings, per group template, per timer, or **Random**.
 - **Views and sizes.** Mini (a small pill showing the soonest timer, optionally kept above other windows), Compact (a narrow list), Regular (a card grid) and Focus (one big timer). Timers come in small, medium and large.
 - **Frameless window.** Rounded corners and no title bar. The close button appears when you hover the top-right corner, and a drag pill appears along the top edge. Showing in the taskbar is optional.
-- **Accurate and light.** Timers finish exactly on the wall clock, even across suspend, with a desktop notification and a chime that keeps ringing until you dismiss the timer (in the app, or with the notification's **Dismiss** button). Closing the window hands running timers to a tiny background process with a tray icon. Opening Vaemur again brings the window back.
+- **Accurate and light.** Timers finish exactly on the wall clock, even across suspend, with a desktop notification and a chime that keeps ringing until you dismiss the timer (in the app, or with the notification's **Dismiss** button; its **+1 min** and **+5 min** buttons snooze it instead). Closing the window hands running timers to a tiny background process with a tray icon. Opening Vaemur again brings the window back.
 
 ## Compared with KClock
 

@@ -177,6 +177,7 @@ Window {
         target: Native
         function onDue() { App.processDue() }
         function onActivateRequested() { root.showWindow() }
+        function onSnoozeRequested(timerId, ms) { App.addTimeId(timerId, ms) }
         function onDismissRequested(timerId) {
             if (timerId >= 0)
                 App.dismissId(timerId)
