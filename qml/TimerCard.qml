@@ -18,15 +18,55 @@ TimerItem {
 
     HoverHandler { id: hover }
 
+    // Drag a card by its body to reorder, or onto a group tab.
+    TimerDrag {
+        timer: card
+        visual: bg
+        view: card.GridView.view
+        slotAt: p => {
+            const g = card.GridView.view
+            if (p.x < 0 || p.y < 0 || p.x >= g.width || p.y >= g.height)
+                return -1
+            const col = Math.min(g.columns - 1, Math.floor(p.x / g.cellWidth))
+            const row = Math.floor((p.y + g.contentY - g.originY) / g.cellHeight)
+            return Math.min(g.count - 1, row * g.columns + col)
+        }
+    }
+
+    // Where the dragged card will land.
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 6
+        visible: card.dragging
+        radius: 20 * card.s
+        color: Qt.alpha(Ui.accent, 0.07)
+        border.width: 1.5
+        border.color: Qt.alpha(Ui.accent, 0.45)
+    }
+
     Rectangle {
         id: bg
         anchors.fill: parent
         anchors.margins: 6
         radius: 20 * card.s
-        color: Qt.alpha(Kirigami.Theme.textColor, card.hovered ? 0.065 : 0.04)
+        color: card.dragging ? Kirigami.Theme.backgroundColor
+             : Qt.alpha(Kirigami.Theme.textColor, card.hovered ? 0.065 : 0.04)
         border.width: card.finished ? 1.5 : 1
-        border.color: card.finished ? Ui.accent : Qt.alpha(Kirigami.Theme.textColor, card.hovered ? 0.12 : 0.06)
+        border.color: card.finished || card.dragging ? Ui.accent : Qt.alpha(Kirigami.Theme.textColor, card.hovered ? 0.12 : 0.06)
+        // Lifted while dragged; shrinks toward the pointer over a group tab
+        // so the tab's highlight shows.
+        transform: Scale {
+            origin.x: card.grabOffset.x
+            origin.y: card.grabOffset.y
+            xScale: !card.dragging ? 1 : (bg.Drag.target ? 0.35 : 1.04)
+            yScale: xScale
+            Behavior on xScale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        }
+        opacity: !card.dragging ? 1 : (bg.Drag.target ? 0.8 : 0.94)
         Behavior on color { ColorAnimation { duration: 120 } }
+        Drag.active: card.dragging
+        Drag.keys: ["vaemur-timer"]
+        Drag.hotSpot: card.grabOffset
 
         TapHandler {
             acceptedButtons: Qt.RightButton

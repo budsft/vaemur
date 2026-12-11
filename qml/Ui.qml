@@ -53,6 +53,9 @@ QtObject {
     signal switchView(string view)
     signal closeSheet()
 
+    /// The layer a dragged timer floats in (set by Main).
+    property Item dragLayer: null
+
     /// Set while quitting, so the window lets itself close.
     property bool quitting: false
 

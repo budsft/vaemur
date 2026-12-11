@@ -89,6 +89,12 @@ Item {
                         border.color: Kirigami.Theme.backgroundColor
                     }
 
+                    GroupDropTarget {
+                        groupIndex: chip.index
+                        radius: chip.radius
+                        accent: chip.g.accent
+                    }
+
                     HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton

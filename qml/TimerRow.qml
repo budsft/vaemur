@@ -14,16 +14,56 @@ TimerItem {
 
     HoverHandler { id: hover }
 
+    // Drag a row to reorder, or onto a group tab.
+    TimerDrag {
+        timer: row
+        visual: bg
+        view: row.ListView.view
+        slotAt: p => {
+            const l = row.ListView.view
+            if (p.x < 0 || p.y < 0 || p.x >= l.width || p.y >= l.height)
+                return -1
+            return Math.max(0, Math.min(l.count - 1, Math.floor((p.y + l.contentY - l.originY) / row.height)))
+        }
+    }
+
+    // Where the dragged row will land.
     Rectangle {
         anchors.fill: parent
         anchors.leftMargin: 8
         anchors.rightMargin: 8
         anchors.topMargin: 3
         anchors.bottomMargin: 3
+        visible: row.dragging
         radius: 14 * row.s
-        color: Qt.alpha(Kirigami.Theme.textColor, row.hovered ? 0.06 : 0.035)
-        border.width: row.finished ? 1.5 : 0
+        color: Qt.alpha(Ui.accent, 0.07)
+        border.width: 1.5
+        border.color: Qt.alpha(Ui.accent, 0.45)
+    }
+
+    Rectangle {
+        id: bg
+        anchors.fill: parent
+        anchors.leftMargin: 8
+        anchors.rightMargin: 8
+        anchors.topMargin: 3
+        anchors.bottomMargin: 3
+        radius: 14 * row.s
+        color: row.dragging ? Kirigami.Theme.backgroundColor
+             : Qt.alpha(Kirigami.Theme.textColor, row.hovered ? 0.06 : 0.035)
+        border.width: row.finished || row.dragging ? 1.5 : 0
         border.color: Ui.accent
+        transform: Scale {
+            origin.x: row.grabOffset.x
+            origin.y: row.grabOffset.y
+            xScale: !row.dragging ? 1 : (bg.Drag.target ? 0.5 : 1.03)
+            yScale: xScale
+            Behavior on xScale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        }
+        opacity: !row.dragging ? 1 : (bg.Drag.target ? 0.8 : 0.94)
+        Drag.active: row.dragging
+        Drag.keys: ["vaemur-timer"]
+        Drag.hotSpot: row.grabOffset
 
         TapHandler {
             acceptedButtons: Qt.RightButton

@@ -78,6 +78,19 @@ pub mod qobject {
         #[cxx_name = "endRemoveRows"]
         unsafe fn end_remove_rows(self: Pin<&mut App>);
         #[inherit]
+        #[cxx_name = "beginMoveRows"]
+        unsafe fn begin_move_rows(
+            self: Pin<&mut App>,
+            source_parent: &QModelIndex,
+            source_first: i32,
+            source_last: i32,
+            destination_parent: &QModelIndex,
+            destination_child: i32,
+        ) -> bool;
+        #[inherit]
+        #[cxx_name = "endMoveRows"]
+        unsafe fn end_move_rows(self: Pin<&mut App>);
+        #[inherit]
         #[cxx_name = "beginResetModel"]
         unsafe fn begin_reset_model(self: Pin<&mut App>);
         #[inherit]
@@ -162,6 +175,12 @@ pub mod qobject {
         );
         #[qinvokable]
         fn remove_timer(self: Pin<&mut App>, group: i32, row: i32);
+        /// Moves a timer to another place in its group.
+        #[qinvokable]
+        fn move_timer(self: Pin<&mut App>, group: i32, from: i32, to: i32);
+        /// Moves a timer to the end of another group; returns its new row.
+        #[qinvokable]
+        fn move_timer_to_group(self: Pin<&mut App>, group: i32, row: i32, target: i32) -> i32;
         #[qinvokable]
         fn toggle(self: Pin<&mut App>, group: i32, row: i32);
         #[qinvokable]
@@ -695,6 +714,56 @@ impl qobject::App {
         }
         self.as_mut().refresh(false);
         self.persist();
+    }
+
+    pub fn move_timer(mut self: Pin<&mut Self>, group: i32, from: i32, to: i32) {
+        let g = idx(group);
+        let count = self.state.groups.get(g).map(|g| g.timers.len()).unwrap_or(0);
+        if from < 0 || to < 0 || from == to || from as usize >= count || to as usize >= count {
+            return;
+        }
+        let is_current = g == self.current();
+        // Qt counts the destination before the move: one past `to` downward.
+        let moved = !is_current
+            || unsafe {
+                self.as_mut().begin_move_rows(
+                    &QModelIndex::default(),
+                    from,
+                    from,
+                    &QModelIndex::default(),
+                    if to > from { to + 1 } else { to },
+                )
+            };
+        if !moved {
+            return;
+        }
+        self.as_mut().rust_mut().state.move_timer(g, from as usize, to as usize);
+        if is_current {
+            unsafe { self.as_mut().end_move_rows() };
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    pub fn move_timer_to_group(mut self: Pin<&mut Self>, group: i32, row: i32, target: i32) -> i32 {
+        let (g, t, dest) = (idx(group), idx(row), idx(target));
+        if g == dest || dest >= self.state.groups.len() || self.state.timer(g, t).is_none() {
+            return -1;
+        }
+        let current = self.current();
+        if g == current {
+            unsafe { self.as_mut().begin_remove_rows(&QModelIndex::default(), row, row) };
+        }
+        let at = self.as_mut().rust_mut().state.move_timer_to_group(g, t, dest);
+        if g == current {
+            unsafe { self.as_mut().end_remove_rows() };
+        } else if dest == current {
+            // Rows of the shown group changed under the view.
+            self.as_mut().reset_model(|_| {});
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+        at.map(|v| v as i32).unwrap_or(-1)
     }
 
     fn timer_action(mut self: Pin<&mut Self>, group: i32, row: i32, f: impl FnOnce(&mut State, usize, usize, i64) -> bool) {

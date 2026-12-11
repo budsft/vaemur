@@ -27,7 +27,12 @@ QtObject {
         let delay = 30
         switch (p[0]) {
         case "wait": delay = parseInt(p[1]); break
-        case "log": console.log("vaemur-capture:", p.slice(1).join(" "), "running", App.runningCount, "sheet", Native.devCapture.length > 0); break
+        case "log": {
+            const order = Ui.groups.map((g, gi) => g.name + "[" +
+                Array.from({ length: g.count }, (_, t) => JSON.parse(App.timerJson(gi, t)).label).join(",") + "]")
+            console.log("vaemur-capture:", p.slice(1).join(" "), "running", App.runningCount, order.join(" "))
+            break
+        }
         case "size":
             console.log("vaemur-capture: window", window.width, "x", window.height,
                         "content", window.contentItem.width, "x", window.contentItem.height,

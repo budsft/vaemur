@@ -298,6 +298,14 @@ Window {
             onCloseRequested: root.hideWindow()
         }
 
+        // A dragged timer floats here, over the views but under sheets.
+        Item {
+            id: dragLayer
+            anchors.fill: parent
+            z: 50
+            Component.onCompleted: Ui.dragLayer = dragLayer
+        }
+
         Sheet {
             id: sheet
             anchors.fill: parent

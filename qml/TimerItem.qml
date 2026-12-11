@@ -22,6 +22,9 @@ Item {
     required property bool sound
 
     property Dial dialItem: null
+    /// Set while the timer is being dragged to a new place (TimerDrag).
+    property bool dragging: false
+    property point grabOffset
 
     readonly property int group: App.currentGroup
     readonly property bool idle: timerState === 0
