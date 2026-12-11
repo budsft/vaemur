@@ -85,6 +85,25 @@ Item {
                 height: item ? item.implicitHeight : 0
             }
         }
+
+        // Close, in the corner of every sheet (like Cancel for editors).
+        IconButton {
+            anchors.top: parent.top
+            anchors.right: parent.right
+            anchors.margins: 12
+            size: 30
+            icon: "window-close"
+            tip: "Close"
+            onClicked: sheet.close()
+        }
+    }
+
+    // Pages that size themselves to the room they get (Settings) read this.
+    Binding {
+        target: loader.item
+        property: "availableHeight"
+        value: sheet.height - 24 - 32
+        when: loader.item !== null && loader.item.availableHeight !== undefined
     }
 
     Connections {
