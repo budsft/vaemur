@@ -4,7 +4,7 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
-// Settings › Routines: the saved routines offered as presets in the timer
+// Settings › Presets: the saved routines offered as presets in the timer
 // and template editors. Each opens in place for editing; changes are kept
 // when Save is pressed.
 Column {

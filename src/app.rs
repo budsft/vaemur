@@ -1010,6 +1010,14 @@ impl qobject::App {
                         return;
                     }
                 },
+                "durations" => match serde_json::from_str(&value) {
+                    Ok(list) => s.durations = crate::model::normalize_durations(list),
+                    Err(e) => {
+                        eprintln!("vaemur: bad durations: {e}");
+                        return;
+                    }
+                },
+                "reset_durations" => s.durations = crate::model::default_durations(),
                 // Puts back the built-in routines that were deleted.
                 "restore_routines" => {
                     for d in crate::model::default_routines() {

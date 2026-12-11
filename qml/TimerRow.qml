@@ -148,7 +148,7 @@ TimerItem {
             anchors.right: actions.left
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
-            text: row.timeText
+            text: dial.shownTime
             color: row.finished ? Ui.accent : Kirigami.Theme.textColor
             font.pixelSize: 22 * row.s
             font.weight: Font.Medium

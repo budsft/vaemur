@@ -122,7 +122,7 @@ ColumnLayout {
             QQC2.ToolTip.visible: hovered
             QQC2.ToolTip.delay: 400
             QQC2.ToolTip.text: "Keep these steps as “" + (re.saveName.trim() || "My routine")
-                               + "” in the presets (edit them in Settings › Routines)"
+                               + "” in the presets (edit them in Settings › Presets)"
         }
     }
 

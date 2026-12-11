@@ -58,7 +58,43 @@ Item {
     property real shownFraction: 1
     property bool settled: false
 
+    // Short timers, where a second moves the arc a long way, glide instead:
+    // linearly, to where they'll be at the timer's next whole second, so
+    // the ring moves without pause and reaches empty right at the end.
+    readonly property bool glides: running && settled && Ui.motion > 0 && endMs > 0 && spanMs > 0
+                                   && 1000 / spanMs * steps * 2 >= 20
+    function glide() {
+        if (!glides)
+            return false
+        const left = endMs - Date.now()
+        if (left <= 0)
+            return false
+        let d = left % 1000
+        if (d < 60)
+            d += 1000
+        d = Math.min(d, left)
+        ease.stop()
+        ease.from = shownFraction
+        ease.to = Math.max(0, (left - d) / spanMs)
+        ease.duration = d
+        ease.easing.type = Easing.Linear
+        ease.start()
+        return true
+    }
+    onGlidesChanged: if (glides) Qt.callLater(glide)
+
     onTargetChanged: {
+        if (glide())
+            return
+        // Running out: the ring drains all the way rather than snapping.
+        if (target === 0 && settled && shownFraction > 0 && Ui.motion > 0) {
+            ease.from = shownFraction
+            ease.to = 0
+            ease.duration = 420
+            ease.easing.type = Easing.OutCubic
+            ease.restart()
+            return
+        }
         const smooth = Ui.settings.smooth_ring
         const deltaPx = Math.abs(target - shownFraction) * steps * 2
         if (!settled || !running || Ui.motion <= 0 || (!smooth && deltaPx < 6)) {
@@ -82,6 +118,26 @@ Item {
         property: "shownFraction"
     }
 
+    // A timer that just ran out lands first: the time reads 0:00 while the
+    // ring drains to empty, then the finished look (a full, pulsing ring and
+    // the time since) takes over.
+    property bool landing: false
+    readonly property bool showFinished: finished && !landing
+    readonly property string shownTime: finished && landing ? "0:00" : timeText
+    onFinishedChanged: {
+        if (finished && settled) {
+            landing = true
+            landed.restart()
+        } else if (!finished) {
+            landing = false
+        }
+    }
+    Timer {
+        id: landed
+        interval: 900
+        onTriggered: dial.landing = false
+    }
+
     // Halo behind a finished timer (behind the picture, for a shape with
     // the time below it).
     Rectangle {
@@ -92,16 +148,16 @@ Item {
         height: width
         radius: width / 2
         color: dial.accent
-        opacity: dial.finished ? 0.13 : 0
+        opacity: dial.showFinished ? 0.13 : 0
         Behavior on opacity { NumberAnimation { duration: 300 } }
     }
 
     Item {
         id: ringLayer
         anchors.fill: parent
-        opacity: sa.ringOpacity * (dial.finished && (Math.floor(Clock.now / 1000) % 2) ? 0.35 : 1)
+        opacity: sa.ringOpacity * (dial.showFinished && (Math.floor(Clock.now / 1000) % 2) ? 0.35 : 1)
         Behavior on opacity {
-            enabled: dial.finished
+            enabled: dial.showFinished
             OpacityAnimator { duration: 450; easing.type: Easing.InOutSine }
         }
 
@@ -111,7 +167,7 @@ Item {
             color: dial.accent
             trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.09)
             thickness: dial.thickness
-            progress: (dial.finished ? 1 : dial.shownFraction) * sa.reveal
+            progress: (dial.showFinished ? 1 : dial.shownFraction) * sa.reveal
             glow: dial.running ? 0.45 : 0
         }
 
@@ -127,9 +183,9 @@ Item {
                 sourceComponent: ShapeFx {
                     shape: dial.progressStyle
                     color: dial.accent
-                    level: dial.finished ? 0 : (dial.breathing ? dial.breathLevel : dial.shownFraction)
+                    level: dial.showFinished ? 0 : (dial.breathing ? dial.breathLevel : dial.shownFraction)
                     guidedBreath: dial.breathing && dial.breathMode !== "free"
-                    finished: dial.finished
+                    finished: dial.showFinished
                     live: dial.running && Ui.motion > 0
                 }
             }
@@ -148,7 +204,7 @@ Item {
                 trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.09)
                 thickness: dial.thickness
                 pad: fxLoader.pad
-                progress: (dial.finished ? 1 : dial.shownFraction) * sa.reveal
+                progress: (dial.showFinished ? 1 : dial.shownFraction) * sa.reveal
                 live: dial.running && Ui.motion > 0
             }
         }
@@ -169,10 +225,10 @@ Item {
         Text {
             id: timeLabel
             anchors.horizontalCenter: parent.horizontalCenter
-            text: dial.timeText
+            text: dial.shownTime
             color: Kirigami.Theme.textColor
-            font.pixelSize: Math.max(10, dial.width * (dial.textBelow ? (dial.timeText.length > 5 ? 0.12 : 0.15)
-                                                                  : (dial.timeText.length > 5 ? 0.19 : 0.235)) * dial.textScale)
+            font.pixelSize: Math.max(10, dial.width * (dial.textBelow ? (dial.shownTime.length > 5 ? 0.12 : 0.15)
+                                                                  : (dial.shownTime.length > 5 ? 0.19 : 0.235)) * dial.textScale)
             font.weight: Font.Medium
             font.features: { "tnum": 1 }
         }

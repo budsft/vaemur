@@ -465,6 +465,26 @@ pub struct Settings {
     pub sizes: std::collections::BTreeMap<String, [i32; 2]>,
     /// Routines offered as presets in the editors, edited in Settings.
     pub routines: Vec<SavedRoutine>,
+    /// One-tap durations under the duration wheels, in seconds.
+    pub durations: Vec<u32>,
+}
+
+/// The most duration presets Settings keeps.
+pub const MAX_DURATIONS: usize = 24;
+
+/// The duration presets a new install starts with (seconds).
+pub fn default_durations() -> Vec<u32> {
+    vec![10, 30, 60, 180, 300, 600, 900, 1500, 2700, 3600]
+}
+
+/// Cleans duration presets from the UI: in range, sorted, no repeats.
+pub fn normalize_durations(mut list: Vec<u32>) -> Vec<u32> {
+    let max = (MAX_DURATION_MS / 1000) as u32;
+    list.retain(|&s| s >= 1 && s <= max);
+    list.sort_unstable();
+    list.dedup();
+    list.truncate(MAX_DURATIONS);
+    list
 }
 
 impl Default for Settings {
@@ -485,6 +505,7 @@ impl Default for Settings {
             reduce_motion: false,
             sizes: Default::default(),
             routines: default_routines(),
+            durations: default_durations(),
         }
     }
 }
@@ -1646,6 +1667,8 @@ mod tests {
         // Old settings files without the field get the built-in routines.
         let old: Settings = serde_json::from_str(r#"{"view":"compact"}"#).unwrap();
         assert_eq!(old.routines, default_routines());
+        assert_eq!(old.durations, default_durations());
+        assert_eq!(normalize_durations(vec![300, 0, 10, 300, 400_000, 59]), vec![10, 59, 300]);
         // Stored flat, and read back the same.
         let json = serde_json::to_string(&old.routines[1]).unwrap();
         assert!(json.contains(r#""name":"Box breathing""#) && json.contains(r#""rounds":6"#));

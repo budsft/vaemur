@@ -8,7 +8,9 @@ vaemur (0.2.0) unstable; urgency=medium
   * Routines: steps in sequence (breathing, meditation, stretching,
     Pomodoro), with a Breath shape, editable in Settings; +1/+5 min snooze
     on notifications.
-  * Timer and template editors in tabs.
+  * Timer and template editors in tabs; -/+ buttons by the duration wheels
+    and editable duration presets.
+  * The ring drains smoothly to 0:00 as a timer ends.
   * Drag timers to reorder them or move them between groups.
   * Group sidebar layout; Settings in sections.
 
