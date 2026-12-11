@@ -13,7 +13,7 @@ TimerItem {
     z: dial.animating ? 2 : 0
 
     function openMenu() {
-        menuComponent.createObject(card, { timer: card }).popup()
+        menuComponent.createObject(Ui.dragLayer || card, { timer: card }).popup()
     }
 
     HoverHandler { id: hover }

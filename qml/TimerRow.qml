@@ -67,7 +67,7 @@ TimerItem {
 
         TapHandler {
             acceptedButtons: Qt.RightButton
-            onTapped: menuComponent.createObject(row, { timer: row }).popup()
+            onTapped: menuComponent.createObject(Ui.dragLayer || row, { timer: row }).popup()
         }
         TapHandler {
             onDoubleTapped: row.openFocus()
@@ -153,7 +153,7 @@ TimerItem {
                 size: 28 * row.s
                 icon: "overflow-menu"
                 tip: "More"
-                onClicked: menuComponent.createObject(row, { timer: row }).popup()
+                onClicked: menuComponent.createObject(Ui.dragLayer || row, { timer: row }).popup()
             }
         }
     }
