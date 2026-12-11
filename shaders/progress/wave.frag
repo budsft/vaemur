@@ -4,7 +4,7 @@ void main() {
     vec4 col = track(g);
     if (g.pr <= 0.0005 || abs(g.u) > 2.5) { fragColor = col * qt_Opacity; return; }
 
-    float t = time * mix(0.3, 1.0, energy);
+    float t = time;   // never scale time: the clock itself holds still when paused
     float A = g.a * TAU;
     float outerOff = (0.32 * sin(A * 9.0 - t * 2.2) + 0.18 * sin(A * 15.0 + t * 1.5)) * thickness;
     float innerOff = (0.22 * sin(A * 11.0 + t * 1.8) + 0.12 * sin(A * 6.0 - t * 1.1)) * thickness;

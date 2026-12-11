@@ -214,6 +214,10 @@ pub struct Timer {
     /// The chime a finished timer rings with (Random already picked).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub ring: String,
+    /// How long the current run is: the duration plus any time added to
+    /// it, so the ring keeps measuring the whole run. 0 means the duration.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub span_ms: i64,
     /// A finished timer that should not ring: it ran out while Vaemur was
     /// not running at all, so the chime would come hours late.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -227,7 +231,20 @@ pub struct Timer {
     pub last_anim: Option<AnimKind>,
 }
 
+fn is_zero(v: &i64) -> bool {
+    *v == 0
+}
+
 impl Timer {
+    /// The length of the current run (what the ring measures against).
+    pub fn span(&self) -> i64 {
+        if self.span_ms > 0 {
+            self.span_ms
+        } else {
+            self.duration_ms
+        }
+    }
+
     /// Milliseconds left at `now` (never negative; Finished is 0).
     pub fn remaining_at(&self, now: i64) -> i64 {
         match self.state {
@@ -587,6 +604,7 @@ impl State {
             progress: inherit(),
             card: inherit(),
             state: TimerState::Idle,
+            span_ms: 0,
             ring: String::new(),
             quiet: false,
             start_serial: 0,
@@ -748,6 +766,7 @@ impl State {
         let timer = self.timer_mut(g, t).expect("checked above");
         timer.state = TimerState::Running { end_ms };
         if fresh {
+            timer.span_ms = 0;
             timer.last_anim = anim;
             timer.start_serial = timer.start_serial.wrapping_add(1);
         }
@@ -781,6 +800,7 @@ impl State {
         match self.timer_mut(g, t) {
             Some(timer) if timer.state != TimerState::Idle => {
                 timer.state = TimerState::Idle;
+                timer.span_ms = 0;
                 true
             }
             _ => false,
@@ -798,13 +818,22 @@ impl State {
                 timer.duration_ms = clamp_duration(timer.duration_ms + ms);
                 TimerState::Idle
             }
-            TimerState::Running { end_ms } => TimerState::Running {
-                end_ms: (end_ms + ms).max(now),
-            },
-            TimerState::Paused { remaining_ms } => TimerState::Paused {
-                remaining_ms: (remaining_ms + ms).max(0),
-            },
-            TimerState::Finished { .. } => TimerState::Running { end_ms: now + ms.max(1000) },
+            TimerState::Running { end_ms } => {
+                let end_ms = (end_ms + ms).max(now);
+                // The run grows by what was added (never below what is left).
+                timer.span_ms = (timer.span() + ms).max(end_ms - now).max(1000);
+                TimerState::Running { end_ms }
+            }
+            TimerState::Paused { remaining_ms } => {
+                let remaining_ms = (remaining_ms + ms).max(0);
+                timer.span_ms = (timer.span() + ms).max(remaining_ms).max(1000);
+                TimerState::Paused { remaining_ms }
+            }
+            TimerState::Finished { .. } => {
+                // A snooze is a short run of its own.
+                timer.span_ms = ms.max(1000);
+                TimerState::Running { end_ms: now + ms.max(1000) }
+            }
         };
         true
     }
@@ -841,6 +870,7 @@ impl State {
                     timer.state = TimerState::Running {
                         end_ms: end_ms + cycles * timer.duration_ms,
                     };
+                    timer.span_ms = 0;
                 } else {
                     timer.state = TimerState::Finished { at_ms: end_ms };
                     timer.quiet = false;
@@ -1244,5 +1274,31 @@ mod tests {
         assert_eq!(s.settings.card, "plain");
         let json = serde_json::to_string(&s.settings).unwrap();
         assert!(json.contains("\"card_look\":\"plain\""), "{json}");
+    }
+
+    #[test]
+    fn added_time_grows_the_run_the_ring_measures() {
+        let mut s = state();
+        let a = s.add_from_template(0, 0).unwrap(); // 5 min
+        assert_eq!(s.groups[0].timers[a].span(), 300_000);
+        s.start(0, a, 0);
+        s.add_time(0, a, 60_000, 30_000); // 4:30 left, +1 min
+        let t = &s.groups[0].timers[a];
+        assert_eq!(t.span(), 360_000, "the run is now 6 minutes");
+        assert_eq!(t.remaining_at(30_000), 330_000);
+        // Pausing and resuming keeps the longer run.
+        s.pause(0, a, 40_000);
+        s.start(0, a, 50_000);
+        assert_eq!(s.groups[0].timers[a].span(), 360_000);
+        s.add_time(0, a, 60_000, 50_000);
+        assert_eq!(s.groups[0].timers[a].span(), 420_000);
+        // A fresh start or a reset goes back to the duration.
+        s.reset(0, a);
+        assert_eq!(s.groups[0].timers[a].span(), 300_000);
+        // Snoozing a finished timer is a run of its own.
+        s.start(0, a, 0);
+        s.process_due(400_000);
+        s.add_time(0, a, 60_000, 400_000);
+        assert_eq!(s.groups[0].timers[a].span(), 60_000);
     }
 }

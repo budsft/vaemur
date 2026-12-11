@@ -22,7 +22,7 @@ ShaderEffect {
     readonly property bool moves: Util.cardMoves(look)
     property real energy: live ? 1 : 0
     Behavior on energy { NumberAnimation { duration: 500; easing.type: Easing.InOutSine } }
-    property real time: live && moves ? FrameClock.time : 3.0
+    property real time: frames.time
     readonly property real onLight: Kirigami.Theme.backgroundColor.hslLightness > 0.5 ? 1 : 0
     /// Where the timer's dial sits on the card (px); looks frame it.
     property real dialX: width / 2
@@ -32,5 +32,5 @@ ShaderEffect {
     fragmentShader: "qrc:/qt/qml/io/github/budsft/vaemur/shaders/card-" + look + ".frag.qsb"
     blending: true
 
-    FrameUser { active: fx.live && fx.moves && fx.visible }
+    FrameUser { id: frames; start: 3.0; active: fx.live && fx.moves && fx.visible }
 }

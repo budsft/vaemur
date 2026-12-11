@@ -16,7 +16,7 @@ void main() {
     float sun = 1.0 - smoothstep(r - 1.0, r + 1.0, length(d));
     float k = d.y / r;
     if (k > -0.15) {
-        float band = fract(k * 7.0 - time * 0.35 * energy);
+        float band = fract(k * 7.0 - time * 0.35);
         sun *= step(smoothstep(-0.15, 1.0, k) * 0.75, band);
     }
     vec3 sunCol = mix(vec3(1.0, 0.86, 0.35), vec3(1.0, 0.25, 0.6), smoothstep(-1.0, 1.0, k));
@@ -33,7 +33,7 @@ void main() {
         float dx = abs(fract(xw + 0.5) - 0.5) / (z * 1.4) * w;
         float vline = 1.0 - smoothstep(0.4, 1.4, dx);
         // Lines across, rolling toward the viewer.
-        float zw = z * 0.6 + time * 1.2 * energy;
+        float zw = z * 0.6 + time * 1.2;
         float dz = abs(fract(zw + 0.5) - 0.5) / 0.6 * gy * gy * (1.0 - horizon) * h;
         float hline = (1.0 - smoothstep(0.4, 1.4, dz)) * smoothstep(0.0, 0.12, gy);
         c = ground + neon * max(vline * smoothstep(0.0, 0.1, gy), hline) * 0.9;

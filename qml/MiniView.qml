@@ -37,7 +37,7 @@ Item {
         thickness: 5
         accent: mini.accent
         showText: false
-        fraction: mini.has && mini.f.durationMs > 0 ? Math.min(1, mini.leftMs / mini.f.durationMs) : 1
+        fraction: mini.has && mini.f.spanMs > 0 ? Math.min(1, mini.leftMs / mini.f.spanMs) : 1
         running: mini.running
         finished: mini.finished
         timeText: Util.formatMs(mini.leftMs)

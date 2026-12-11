@@ -5,7 +5,7 @@ void main() {
     vec4 col = track(g);
     if (g.pr <= 0.0005 || g.u > 4.5 || g.u < -1.0) { fragColor = col * qt_Opacity; return; }
 
-    float t = time * mix(0.35, 1.0, energy);
+    float t = time;   // never scale time: the clock itself holds still when paused
     float uo = g.u + 0.5;                       // 0 at the ring's inner edge
     float per = 48.0;
     // Turbulence rising outward, warped by a slower layer.

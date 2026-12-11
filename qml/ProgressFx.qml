@@ -21,11 +21,11 @@ ShaderEffect {
     property bool live: false
     property real energy: live ? 1 : 0.45
     Behavior on energy { NumberAnimation { duration: 450; easing.type: Easing.InOutSine } }
-    property real time: live ? FrameClock.time : 2.4
+    property real time: frames.time
     readonly property real onLight: Kirigami.Theme.backgroundColor.hslLightness > 0.5 ? 1 : 0
 
     fragmentShader: "qrc:/qt/qml/io/github/budsft/vaemur/shaders/progress-" + style + ".frag.qsb"
     blending: true
 
-    FrameUser { active: fx.live && fx.visible }
+    FrameUser { id: frames; active: fx.live && fx.visible }
 }

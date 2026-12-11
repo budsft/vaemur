@@ -19,7 +19,7 @@ void main() {
     float rr = length(d);
     float R = dialR * 1.18;
     float ang = atan(d.y, d.x) / TAU;
-    float dash = step(0.45, fract(ang * 56.0 + time * 0.03 * energy));
+    float dash = step(0.45, fract(ang * 56.0 + time * 0.03));
     c = mix(c, ink, (1.0 - smoothstep(0.35, 1.1, abs(rr - R))) * dash * 0.45);
     // Ticks at the quarters, a crosshair's ends.
     float tick = (1.0 - smoothstep(0.35, 1.1, min(abs(d.x), abs(d.y)))) * step(R + 3.0, rr) * step(rr, R + 11.0);
