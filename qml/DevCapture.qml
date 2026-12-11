@@ -5,7 +5,8 @@ import io.github.budsft.vaemur
 //   VAEMUR_CAPTURE="/out/dir|wait 500;add;toggle 0;frames start 12 100;quit"
 // Commands: wait ms · shot name · frames name count intervalMs · add ·
 // toggle row · group index · view name · set key value · open settings|
-// timer|group · close · quit
+// timer|template|group · close · click x y [right] · press x y · move x y ·
+// release x y · quit (x, y in window coordinates)
 QtObject {
     id: cap
     property var window
@@ -26,6 +27,25 @@ QtObject {
         let delay = 30
         switch (p[0]) {
         case "wait": delay = parseInt(p[1]); break
+        case "log": {
+            const order = Ui.groups.map((g, gi) => g.name + "[" +
+                Array.from({ length: g.count }, (_, t) => JSON.parse(App.timerJson(gi, t)).label).join(",") + "]")
+            console.log("vaemur-capture:", p.slice(1).join(" "), "running", App.runningCount, order.join(" "))
+            break
+        }
+        case "size":
+            console.log("vaemur-capture: window", window.width, "x", window.height,
+                        "content", window.contentItem.width, "x", window.contentItem.height,
+                        "dpr", window.devicePixelRatio)
+            break
+        case "click":
+            Native.devPointer(window, 0, +p[1], +p[2], p[3] === "right" ? 2 : 1)
+            Native.devPointer(window, 2, +p[1], +p[2], p[3] === "right" ? 2 : 1)
+            delay = 120
+            break
+        case "press": Native.devPointer(window, 0, +p[1], +p[2], 1); delay = 60; break
+        case "move": Native.devPointer(window, 1, +p[1], +p[2], 1); delay = 16; break
+        case "release": Native.devPointer(window, 2, +p[1], +p[2], 1); delay = 120; break
         case "shot": save(p[1]); delay = 150; break
         case "frames":
             frameName = p[1]; framesLeft = parseInt(p[2]); frame = 0
@@ -43,6 +63,7 @@ QtObject {
         case "open":
             if (p[1] === "settings") Ui.openSettings()
             else if (p[1] === "timer") Ui.newTimer()
+            else if (p[1] === "template") Ui.editTemplate(App.currentGroup)
             else Ui.editGroup(App.currentGroup)
             delay = 400
             break

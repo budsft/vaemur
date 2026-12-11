@@ -3,8 +3,8 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
-// Floating "+": click adds a timer from the group template; right-click or
-// hold opens the editor for a custom one.
+// Floating "+": click opens the new-timer editor (filled in from the group's
+// template); right-click or hold opens the template itself.
 Rectangle {
     id: fab
 
@@ -41,13 +41,13 @@ Rectangle {
     TapHandler {
         id: tap
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onTapped: (point, button) => button === Qt.RightButton ? Ui.newTimer() : App.addTimer(App.currentGroup)
-        onLongPressed: Ui.newTimer()
+        onTapped: (point, button) => button === Qt.RightButton ? Ui.editTemplate(App.currentGroup) : Ui.newTimer()
+        onLongPressed: Ui.editTemplate(App.currentGroup)
     }
 
     QQC2.ToolTip.visible: hover.hovered
     QQC2.ToolTip.delay: 600
-    QQC2.ToolTip.text: "Add " + Util.formatDuration(Ui.group.template.duration_ms) + " timer  ·  right-click for custom"
+    QQC2.ToolTip.text: "New timer  ·  right-click for the " + Ui.group.name + " template"
     Accessible.role: Accessible.Button
     Accessible.name: "Add timer"
 }

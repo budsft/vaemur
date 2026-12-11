@@ -10,24 +10,65 @@ TimerItem {
     readonly property bool hovered: hover.hovered
     dialItem: dial
     height: 64 * s
-    z: dial.animating ? 2 : 0
+    z: lifted ? 3 : (dial.animating ? 2 : 0)
 
     HoverHandler { id: hover }
 
+    // Drag a row to reorder, or onto a group tab.
+    TimerDrag {
+        timer: row
+        visual: bg
+        view: row.ListView.view
+        slotAt: p => {
+            const l = row.ListView.view
+            if (p.x < 0 || p.y < 0 || p.x >= l.width || p.y >= l.height)
+                return -1
+            return Math.max(0, Math.min(l.count - 1, Math.floor((p.y + l.contentY - l.originY) / row.height)))
+        }
+    }
+
+    // Where the dragged row will land.
     Rectangle {
         anchors.fill: parent
         anchors.leftMargin: 8
         anchors.rightMargin: 8
         anchors.topMargin: 3
         anchors.bottomMargin: 3
+        visible: row.dragging
         radius: 14 * row.s
-        color: Qt.alpha(Kirigami.Theme.textColor, row.hovered ? 0.06 : 0.035)
-        border.width: row.finished ? 1.5 : 0
+        color: Qt.alpha(Ui.accent, 0.07)
+        border.width: 1.5
+        border.color: Qt.alpha(Ui.accent, 0.45)
+    }
+
+    Rectangle {
+        id: bg
+        anchors.fill: parent
+        anchors.leftMargin: 8
+        anchors.rightMargin: 8
+        anchors.topMargin: 3
+        anchors.bottomMargin: 3
+        radius: 14 * row.s
+        readonly property bool aloft: row.dragging || row.lifted
+        color: Qt.tint(Kirigami.Theme.backgroundColor,
+                       Qt.alpha(Kirigami.Theme.textColor, row.hovered && !aloft ? 0.06 : 0.035))
+        border.width: row.finished || aloft ? 1.5 : 0
         border.color: Ui.accent
+        transform: Scale {
+            origin.x: row.grabOffset.x
+            origin.y: row.grabOffset.y
+            xScale: !row.dragging ? 1 : (bg.Drag.target ? 0.5 : 1.03)
+            yScale: xScale
+            Behavior on xScale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        }
+        opacity: !row.dragging ? 1 : (bg.Drag.target ? 0.8 : 0.94)
+        Drag.active: row.dragging
+        Drag.keys: ["vaemur-timer"]
+        Drag.hotSpot: row.grabOffset
 
         TapHandler {
             acceptedButtons: Qt.RightButton
-            onTapped: menuComponent.createObject(row, { timer: row }).popup()
+            onTapped: menuComponent.createObject(Ui.dragLayer || row, { timer: row }).popup()
         }
         TapHandler {
             onDoubleTapped: row.openFocus()
@@ -113,7 +154,7 @@ TimerItem {
                 size: 28 * row.s
                 icon: "overflow-menu"
                 tip: "More"
-                onClicked: menuComponent.createObject(row, { timer: row }).popup()
+                onClicked: menuComponent.createObject(Ui.dragLayer || row, { timer: row }).popup()
             }
         }
     }

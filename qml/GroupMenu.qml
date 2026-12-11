@@ -10,10 +10,16 @@ QQC2.Menu {
     onClosed: destroy()
 
     QQC2.MenuItem {
-        text: "Edit group & template…"
+        text: "Edit group…"
         icon.name: "document-edit"
         onTriggered: Ui.editGroup(menu.groupIndex)
     }
+    QQC2.MenuItem {
+        text: "Edit timer template…"
+        icon.name: "document-properties"
+        onTriggered: Ui.editTemplate(menu.groupIndex)
+    }
+    QQC2.MenuSeparator {}
     QQC2.MenuItem {
         text: menu.g.running > 0 ? "Pause all" : "Start all"
         icon.name: menu.g.running > 0 ? "media-playback-pause" : "media-playback-start"

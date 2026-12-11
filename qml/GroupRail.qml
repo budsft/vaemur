@@ -175,6 +175,12 @@ Item {
                 border.color: Kirigami.Theme.backgroundColor
             }
 
+            GroupDropTarget {
+                groupIndex: row.index
+                radius: row.radius
+                accent: row.g.accent
+            }
+
             HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
             TapHandler {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton

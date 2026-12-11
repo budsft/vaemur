@@ -32,8 +32,18 @@ Item {
         color: "black"
         opacity: sheet.shown ? 0.38 : 0
         Behavior on opacity { NumberAnimation { id: fade; duration: 140 } }
-        TapHandler { onTapped: sheet.close() }
-        WheelHandler { onWheel: event => event.accepted = true }
+    }
+
+    // The backdrop takes every press, hover and wheel, so nothing reaches
+    // the timers underneath (passive handlers would let clicks through and
+    // start a timer); a click outside the panel closes the sheet.
+    MouseArea {
+        anchors.fill: parent
+        enabled: sheet.shown
+        hoverEnabled: true
+        acceptedButtons: Qt.AllButtons
+        onClicked: sheet.close()
+        onWheel: wheel => wheel.accepted = true
     }
 
     Rectangle {
@@ -49,8 +59,13 @@ Item {
         scale: sheet.shown ? 1 : 0.96
         Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
-        // keep clicks inside the panel from closing it
-        TapHandler {}
+        // Clicks on the panel's empty space stay in the panel.
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.AllButtons
+            onWheel: wheel => wheel.accepted = false
+        }
 
         Flickable {
             id: flick

@@ -129,6 +129,7 @@ Window {
         function onNewTimer() { sheet.open("TimerEditor.qml", { row: -1 }) }
         function onEditGroup(index) { sheet.open("GroupEditor.qml", { groupIndex: index }) }
         function onNewGroup() { sheet.open("GroupEditor.qml", { groupIndex: -1 }) }
+        function onEditTemplate(index) { sheet.open("TemplateEditor.qml", { groupIndex: index }) }
         function onOpenSettings() { sheet.open("SettingsPage.qml", {}) }
         function onConfirmDeleteGroup(index) { sheet.open("ConfirmDelete.qml", { groupIndex: index }) }
     }
@@ -272,6 +273,9 @@ Window {
             id: viewLoader
             anchors.fill: parent
             active: root.visible
+            // While a sheet is open the timers take no input at all: a click
+            // on a sheet's button must never reach a card underneath.
+            enabled: !sheet.shown
             // Regular and Compact reserve the chrome strip themselves, so a
             // sidebar can run the full height.
             anchors.topMargin: Ui.view === "focus" ? 22 : 0
@@ -292,6 +296,14 @@ Window {
             mini: root.mini
             radius: root.cornerRadius
             onCloseRequested: root.hideWindow()
+        }
+
+        // A dragged timer floats here, over the views but under sheets.
+        Item {
+            id: dragLayer
+            anchors.fill: parent
+            z: 50
+            Component.onCompleted: Ui.dragLayer = dragLayer
         }
 
         Sheet {

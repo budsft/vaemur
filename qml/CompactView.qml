@@ -50,9 +50,25 @@ Item {
             enabled: Ui.motion > 0
             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 }
         }
+        // The moved timer glides to its new place, lifted a little above
+        // the ones it passes; the others slide aside at the same pace.
+        move: Transition {
+            enabled: Ui.motion > 0
+            SequentialAnimation {
+                PropertyAction { property: "lifted"; value: true }
+                ParallelAnimation {
+                    NumberAnimation { properties: "y"; duration: 320; easing.type: Easing.InOutCubic }
+                    SequentialAnimation {
+                        NumberAnimation { property: "scale"; to: 1.03; duration: 140; easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "scale"; to: 1; duration: 180; easing.type: Easing.InOutCubic }
+                    }
+                }
+                PropertyAction { property: "lifted"; value: false }
+            }
+        }
         displaced: Transition {
             enabled: Ui.motion > 0
-            NumberAnimation { properties: "y"; duration: 200; easing.type: Easing.OutCubic }
+            NumberAnimation { properties: "y"; duration: 320; easing.type: Easing.InOutCubic }
         }
 
         Keys.onSpacePressed: if (currentItem) currentItem.primary()

@@ -548,6 +548,30 @@ impl State {
         }
     }
 
+    /// Moves a timer to another place in its group.
+    pub fn move_timer(&mut self, g: usize, from: usize, to: usize) -> bool {
+        let Some(group) = self.groups.get_mut(g) else {
+            return false;
+        };
+        if from >= group.timers.len() || to >= group.timers.len() || from == to {
+            return false;
+        }
+        let timer = group.timers.remove(from);
+        group.timers.insert(to, timer);
+        true
+    }
+
+    /// Moves a timer to the end of another group, keeping its state.
+    /// Returns its index there.
+    pub fn move_timer_to_group(&mut self, g: usize, t: usize, target: usize) -> Option<usize> {
+        if g == target || target >= self.groups.len() || self.timer(g, t).is_none() {
+            return None;
+        }
+        let timer = self.groups[g].timers.remove(t);
+        self.groups[target].timers.push(timer);
+        Some(self.groups[target].timers.len() - 1)
+    }
+
     /// Sets a timer's chime choice (a name, "random" or "inherit").
     pub fn set_timer_chime(&mut self, g: usize, t: usize, chime: &str) -> bool {
         match self.timer_mut(g, t) {
@@ -1063,5 +1087,27 @@ mod tests {
         s.normalize();
         assert_eq!(s.settings.chime, "classic");
         assert_eq!(s.groups[0].template.chime, "inherit");
+    }
+
+    #[test]
+    fn timers_move_within_and_between_groups() {
+        let mut s = state();
+        for _ in 0..3 {
+            s.add_from_template(0, 0);
+        }
+        let ids: Vec<u32> = s.groups[0].timers.iter().map(|t| t.id).collect();
+        assert!(s.move_timer(0, 0, 2));
+        let moved: Vec<u32> = s.groups[0].timers.iter().map(|t| t.id).collect();
+        assert_eq!(moved, vec![ids[1], ids[2], ids[0]]);
+        assert!(!s.move_timer(0, 1, 1));
+        assert!(!s.move_timer(0, 0, 3));
+
+        s.start(0, 2, 0);
+        assert_eq!(s.move_timer_to_group(0, 2, 1), Some(0));
+        assert_eq!(s.groups[0].timers.len(), 2);
+        assert_eq!(s.groups[1].timers[0].id, ids[0]);
+        assert!(matches!(s.groups[1].timers[0].state, TimerState::Running { .. }), "keeps running");
+        assert_eq!(s.move_timer_to_group(1, 0, 1), None);
+        assert_eq!(s.move_timer_to_group(1, 0, 9), None);
     }
 }
