@@ -126,65 +126,90 @@ ColumnLayout {
         }
     }
 
-    Repeater {
-        model: steps
-        delegate: RowLayout {
-            id: stepRow
-            required property int index
-            required property string label
-            required property double ms
-            Layout.fillWidth: true
-            spacing: 4
+    // The steps, in a box that grows to four rows and then scrolls, so a
+    // long routine doesn't stretch the editor.
+    QQC2.TextField { id: rowProbe; visible: false }
+    Rectangle {
+        Layout.fillWidth: true
+        readonly property int shown: Math.min(4, steps.count)
+        Layout.preferredHeight: shown * rowProbe.implicitHeight + Math.max(0, shown - 1) * stepList.spacing + 12
+        radius: 8
+        color: Qt.alpha(Kirigami.Theme.textColor, 0.03)
+        border.width: 1
+        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
 
-            QQC2.Label {
-                text: (stepRow.index + 1) + "."
-                opacity: 0.6
-                Layout.preferredWidth: 20
-            }
-            QQC2.TextField {
-                Layout.fillWidth: true
-                text: stepRow.label
-                placeholderText: "Step " + (stepRow.index + 1)
-                onTextEdited: steps.setProperty(stepRow.index, "label", text)
-            }
-            QQC2.TextField {
-                id: dur
-                Layout.preferredWidth: 72
-                horizontalAlignment: Text.AlignHCenter
-                text: Util.formatShort(stepRow.ms)
-                readonly property double parsed: Util.parseDuration(text)
-                color: parsed > 0 ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
-                QQC2.ToolTip.visible: activeFocus
-                QQC2.ToolTip.text: "Seconds, m:ss, or like 1m30s"
-                onEditingFinished: {
-                    if (parsed > 0)
-                        steps.setProperty(stepRow.index, "ms", Math.min(parsed, 100 * 3600000 - 1000))
-                    text = Util.formatShort(steps.get(stepRow.index).ms)
+        ListView {
+            id: stepList
+            anchors.fill: parent
+            anchors.margins: 6
+            clip: true
+            spacing: 4
+            model: steps
+            boundsBehavior: Flickable.StopAtBounds
+            // Always on: the bar gets its own lane rather than covering the
+            // buttons (Breeze still hides it while everything fits).
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar { policy: QQC2.ScrollBar.AlwaysOn }
+            readonly property real lane: contentHeight > height ? 12 : 0
+
+            delegate: RowLayout {
+                id: stepRow
+                required property int index
+                required property string label
+                required property double ms
+                width: stepList.width - stepList.lane
+                height: rowProbe.implicitHeight
+                spacing: 4
+
+                QQC2.Label {
+                    text: (stepRow.index + 1) + "."
+                    opacity: 0.6
+                    Layout.preferredWidth: 20
                 }
-            }
-            IconButton {
-                size: 26
-                icon: "go-up"
-                tip: "Earlier"
-                enabled: stepRow.index > 0
-                opacity: enabled ? 1 : 0.3
-                onClicked: steps.move(stepRow.index, stepRow.index - 1, 1)
-            }
-            IconButton {
-                size: 26
-                icon: "go-down"
-                tip: "Later"
-                enabled: stepRow.index < steps.count - 1
-                opacity: enabled ? 1 : 0.3
-                onClicked: steps.move(stepRow.index, stepRow.index + 1, 1)
-            }
-            IconButton {
-                size: 26
-                icon: "list-remove"
-                tip: "Remove"
-                enabled: steps.count > 1
-                opacity: enabled ? 1 : 0.3
-                onClicked: steps.remove(stepRow.index)
+                QQC2.TextField {
+                    Layout.fillWidth: true
+                    text: stepRow.label
+                    placeholderText: "Step " + (stepRow.index + 1)
+                    onTextEdited: steps.setProperty(stepRow.index, "label", text)
+                }
+                QQC2.TextField {
+                    id: dur
+                    Layout.preferredWidth: 72
+                    horizontalAlignment: Text.AlignHCenter
+                    text: Util.formatShort(stepRow.ms)
+                    readonly property double parsed: Util.parseDuration(text)
+                    color: parsed > 0 ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
+                    QQC2.ToolTip.visible: activeFocus
+                    QQC2.ToolTip.text: "Seconds, m:ss, or like 1m30s"
+                    onEditingFinished: {
+                        if (parsed > 0)
+                            steps.setProperty(stepRow.index, "ms", Math.min(parsed, 100 * 3600000 - 1000))
+                        text = Util.formatShort(steps.get(stepRow.index).ms)
+                    }
+                }
+                IconButton {
+                    size: 26
+                    icon: "go-up"
+                    tip: "Earlier"
+                    enabled: stepRow.index > 0
+                    opacity: enabled ? 1 : 0.3
+                    onClicked: steps.move(stepRow.index, stepRow.index - 1, 1)
+                }
+                IconButton {
+                    size: 26
+                    icon: "go-down"
+                    tip: "Later"
+                    enabled: stepRow.index < steps.count - 1
+                    opacity: enabled ? 1 : 0.3
+                    onClicked: steps.move(stepRow.index, stepRow.index + 1, 1)
+                }
+                IconButton {
+                    size: 26
+                    icon: "list-remove"
+                    tip: "Remove"
+                    enabled: steps.count > 1
+                    opacity: enabled ? 1 : 0.3
+                    onClicked: steps.remove(stepRow.index)
+                }
             }
         }
     }
@@ -196,12 +221,16 @@ ColumnLayout {
             icon.name: "list-add"
             flat: true
             enabled: steps.count < 64
-            onClicked: steps.append({ label: "", ms: steps.count ? steps.get(steps.count - 1).ms : 30000 })
+            onClicked: {
+                steps.append({ label: "", ms: steps.count ? steps.get(steps.count - 1).ms : 30000 })
+                stepList.positionViewAtEnd()
+            }
         }
         Item { Layout.fillWidth: true }
         QQC2.Label {
             opacity: 0.65
-            text: "Total " + Util.formatShort(re.total) + (re.rounds === 0 ? " a round" : "")
+            text: steps.count + (steps.count === 1 ? " step" : " steps") + " · total " + Util.formatShort(re.total)
+                  + (re.rounds === 0 ? " a round" : "")
         }
     }
 
