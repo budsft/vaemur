@@ -163,6 +163,23 @@ QtObject {
         for (const d of digitStyles) if (d.key === key) return d
         return digitStyles[1]
     }
+    function digitName(key) {
+        if (key === "random") return "Random"
+        if (key === "inherit") return "Default"
+        return digitInfo(key).name
+    }
+
+    /// The digit style a timer shows: its own choice, else its group
+    /// template's, else the global one. Random picks a moving style from
+    /// `seed`, so a timer keeps one style per start.
+    function resolveDigits(own, template, global, seed) {
+        let k = own && own !== "inherit" ? own : (template && template !== "inherit" ? template : global)
+        if (k === "random") {
+            const n = digitStyles.length - 1
+            return digitStyles[1 + ((Math.abs(Math.floor(seed)) % n) + n) % n].key
+        }
+        return digitStyles.some(d => d.key === k) ? k : "roll"
+    }
 
     function progressName(key) {
         if (key === "random") return "Random"

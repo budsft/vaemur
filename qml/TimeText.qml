@@ -17,7 +17,7 @@ Item {
     property color accent: color
     property font font
     /// A digit style (Util.digitStyles); defaults to the setting.
-    property string style: Ui.settings.digits || "roll"
+    property string style: Util.resolveDigits("inherit", "inherit", Ui.settings.digits, 0)
     readonly property bool animated: style !== "none" && Ui.motion > 0
     readonly property int duration: Math.min(900, Util.digitInfo(style).ms * Math.max(1, Ui.motion))
 

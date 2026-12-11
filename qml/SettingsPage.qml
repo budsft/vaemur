@@ -298,7 +298,7 @@ Item {
                 width: parent.width
                 wrapMode: Text.Wrap
                 opacity: 0.7
-                text: "How the time's digits change as a timer counts. Only the digits that change move, for about half a second; None swaps them at once. Reduce motion (under Start animation) turns this off too."
+                text: "How the time's digits change as a timer counts. Only the digits that change move, for about half a second; None swaps them at once. A group's template or a single timer can override this. Reduce motion (under Start animation) turns this off too."
             }
             DigitGallery {
                 width: parent.width

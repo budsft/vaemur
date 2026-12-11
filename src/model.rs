@@ -112,15 +112,16 @@ pub fn valid_card(choice: &str, allow_inherit: bool) -> bool {
 // ---------------------------------------------------------------------------
 
 /// How the time's digits change (qml/TimeText.qml): "none" swaps them at
-/// once; the rest animate only the characters that change.
+/// once; the rest animate only the characters that change. A choice is one
+/// of these, "random", or (for templates and timers) "inherit".
 pub const DIGIT_STYLES: [&str; 7] = ["none", "roll", "flip", "fade", "drop", "drum", "decode"];
 
 fn default_digits() -> String {
     "roll".into()
 }
 
-pub fn valid_digits(choice: &str) -> bool {
-    DIGIT_STYLES.contains(&choice)
+pub fn valid_digits(choice: &str, allow_inherit: bool) -> bool {
+    choice == "random" || (allow_inherit && choice == "inherit") || DIGIT_STYLES.contains(&choice)
 }
 
 // ---------------------------------------------------------------------------
@@ -405,6 +406,9 @@ pub struct Timer {
     /// A card look, "random" or "inherit" (the group template's).
     #[serde(default = "inherit")]
     pub card: String,
+    /// A digit style, "random" or "inherit" (the group template's).
+    #[serde(default = "inherit")]
+    pub digits: String,
     #[serde(flatten)]
     pub state: TimerState,
     /// Steps to play instead of one countdown.
@@ -493,6 +497,8 @@ pub struct Template {
     pub progress: String,
     /// A card look, "random" or "inherit" (the global setting).
     pub card: String,
+    /// A digit style, "random" or "inherit" (the global setting).
+    pub digits: String,
     /// New timers play these steps instead of one countdown.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub routine: Option<Routine>,
@@ -510,6 +516,7 @@ impl Default for Template {
             chime: inherit(),
             progress: inherit(),
             card: inherit(),
+            digits: inherit(),
             routine: None,
             auto_start: false,
         }
@@ -734,7 +741,7 @@ impl State {
         if !valid_card(&self.settings.card, false) {
             self.settings.card = default_card();
         }
-        if !valid_digits(&self.settings.digits) {
+        if !valid_digits(&self.settings.digits, false) {
             self.settings.digits = default_digits();
         }
         for g in &mut self.groups {
@@ -748,6 +755,9 @@ impl State {
             if !valid_card(&g.template.card, true) {
                 g.template.card = inherit();
             }
+            if !valid_digits(&g.template.digits, true) {
+                g.template.digits = inherit();
+            }
             for t in &mut g.timers {
                 t.duration_ms = clamp_duration(t.duration_ms);
                 if !valid_chime(&t.chime, true) {
@@ -758,6 +768,9 @@ impl State {
                 }
                 if !valid_card(&t.card, true) {
                     t.card = inherit();
+                }
+                if !valid_digits(&t.digits, true) {
+                    t.digits = inherit();
                 }
                 if !t.ring.is_empty() && !CHIMES.contains(&t.ring.as_str()) {
                     t.ring = default_chime();
@@ -831,6 +844,7 @@ impl State {
         self.groups[g].timers[idx].chime = tpl.chime;
         self.groups[g].timers[idx].progress = tpl.progress;
         self.groups[g].timers[idx].card = tpl.card;
+        self.groups[g].timers[idx].digits = tpl.digits;
         self.groups[g].timers[idx].routine = tpl.routine;
         if tpl.auto_start {
             self.start(g, idx, now);
@@ -862,6 +876,7 @@ impl State {
             chime: inherit(),
             progress: inherit(),
             card: inherit(),
+            digits: inherit(),
             state: TimerState::Idle,
             routine: None,
             step: 0,
@@ -1008,6 +1023,17 @@ impl State {
         match self.timer_mut(g, t) {
             Some(timer) if valid_card(look, true) => {
                 timer.card = look.to_owned();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Sets a timer's digit style (a style, "random" or "inherit").
+    pub fn set_timer_digits(&mut self, g: usize, t: usize, style: &str) -> bool {
+        match self.timer_mut(g, t) {
+            Some(timer) if valid_digits(style, true) => {
+                timer.digits = style.to_owned();
                 true
             }
             _ => false,
@@ -1683,6 +1709,21 @@ mod tests {
         s.settings.digits = "wobble".into();
         s.normalize();
         assert_eq!(s.settings.digits, "roll");
+        s.settings.digits = "inherit".into();
+        s.normalize();
+        assert_eq!(s.settings.digits, "roll", "the setting has nothing to inherit from");
+        // Timers and templates choose their own, or inherit.
+        s.groups[0].template.digits = "drum".into();
+        let a = s.add_from_template(0, 0).unwrap();
+        assert_eq!(s.groups[0].timers[a].digits, "drum", "copied from the template");
+        assert!(s.set_timer_digits(0, a, "random"));
+        assert!(s.set_timer_digits(0, a, "inherit"));
+        assert!(!s.set_timer_digits(0, a, "wobble"));
+        s.groups[0].template.digits = "wobble".into();
+        s.groups[0].timers[a].digits = "wobble".into();
+        s.normalize();
+        assert_eq!(s.groups[0].template.digits, "inherit");
+        assert_eq!(s.groups[0].timers[a].digits, "inherit");
     }
 
     #[test]

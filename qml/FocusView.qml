@@ -63,6 +63,7 @@ Item {
                     routineJson: slot.model.routineJson
                     stepIndex: slot.model.stepIndex
                     round: slot.model.round
+                    digitStyle: slot.model.digitStyle
                     total: view.count
                 }
             }
@@ -115,6 +116,7 @@ Item {
             endMs: ft.endMs
             spanMs: ft.spanMs
             progressStyle: ft.shownProgress
+            digitStyle: ft.shownDigits
             TapHandler { onTapped: ft.primary() }
         }
 

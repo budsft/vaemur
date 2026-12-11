@@ -22,8 +22,10 @@ Flow {
         onTriggered: gallery.tick++
     }
 
+    readonly property var tiles: Util.digitStyles.concat([{ key: "random", name: "Random", hint: "A style per timer start" }])
+
     Repeater {
-        model: Util.digitStyles
+        model: gallery.tiles
         delegate: Rectangle {
             id: tile
             required property var modelData
@@ -39,7 +41,8 @@ Flow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 12
                 text: gallery.sample
-                style: tile.modelData.key
+                // Random shows a different style each tick.
+                style: tile.modelData.key === "random" ? Util.resolveDigits("random", "", "", gallery.tick) : tile.modelData.key
                 color: Kirigami.Theme.textColor
                 accent: Ui.accent
                 font.pixelSize: 28

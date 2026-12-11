@@ -142,6 +142,7 @@ TimerItem {
             endMs: card.endMs
             spanMs: card.spanMs
             progressStyle: card.shownProgress
+            digitStyle: card.shownDigits
 
             TapHandler { onTapped: card.primary() }
             HoverHandler { cursorShape: Qt.PointingHandCursor }

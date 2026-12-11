@@ -170,6 +170,12 @@ pub mod qobject {
         /// Sets a timer's card look: a look, "random" or "inherit".
         #[qinvokable]
         fn set_timer_card(self: Pin<&mut App>, group: i32, row: i32, look: &QString);
+        /// Sets a timer's digit style: a style, "random" or "inherit".
+        #[qinvokable]
+        fn set_timer_digits(self: Pin<&mut App>, group: i32, row: i32, style: &QString);
+        /// The same for a group's template.
+        #[qinvokable]
+        fn set_template_digits(self: Pin<&mut App>, group: i32, style: &QString);
         /// Sets a timer's progress style: a style, "random" or "inherit".
         #[qinvokable]
         fn set_timer_progress(self: Pin<&mut App>, group: i32, row: i32, style: &QString);
@@ -264,6 +270,7 @@ const ROLE_SPAN: i32 = 0x010E;
 const ROLE_ROUTINE: i32 = 0x010F;
 const ROLE_STEP: i32 = 0x0110;
 const ROLE_ROUND: i32 = 0x0111;
+const ROLE_DIGITS: i32 = 0x0112;
 
 pub struct AppRust {
     current_group: i32,
@@ -386,6 +393,7 @@ impl qobject::App {
                 .unwrap_or_default())),
             ROLE_STEP => QVariant::from(&(t.step as i32)),
             ROLE_ROUND => QVariant::from(&(t.round as i32)),
+            ROLE_DIGITS => QVariant::from(&qs(&t.digits)),
             _ => QVariant::default(),
         }
     }
@@ -411,6 +419,7 @@ impl qobject::App {
             (ROLE_ROUTINE, "routineJson"),
             (ROLE_STEP, "stepIndex"),
             (ROLE_ROUND, "round"),
+            (ROLE_DIGITS, "digitStyle"),
         ] {
             roles.insert(role, QByteArray::from(name));
         }
@@ -493,6 +502,8 @@ impl qobject::App {
                     "animKind": t.last_anim.map(|k| k.name()).unwrap_or(""),
                     "progress": t.progress,
                     "templateProgress": g.template.progress,
+                    "digits": t.digits,
+                    "templateDigits": g.template.digits,
                 })
             }
             None => serde_json::Value::Null,
@@ -741,6 +752,27 @@ impl qobject::App {
     pub fn set_timer_card(self: Pin<&mut Self>, group: i32, row: i32, look: &QString) {
         let look = look.to_string();
         self.timer_action(group, row, |s, g, t, _| s.set_timer_card(g, t, &look));
+    }
+
+    pub fn set_timer_digits(self: Pin<&mut Self>, group: i32, row: i32, style: &QString) {
+        let style = style.to_string();
+        self.timer_action(group, row, |s, g, t, _| s.set_timer_digits(g, t, &style));
+    }
+
+    pub fn set_template_digits(mut self: Pin<&mut Self>, group: i32, style: &QString) {
+        let style = style.to_string();
+        if !crate::model::valid_digits(&style, true) {
+            return;
+        }
+        {
+            let mut rust = self.as_mut().rust_mut();
+            let Some(g) = rust.state.groups.get_mut(idx(group)) else {
+                return;
+            };
+            g.template.digits = style;
+        }
+        self.as_mut().refresh(false);
+        self.persist();
     }
 
     pub fn set_timer_progress(self: Pin<&mut Self>, group: i32, row: i32, style: &QString) {
@@ -1007,7 +1039,7 @@ impl qobject::App {
                 "chime" if crate::model::valid_chime(&value, false) => s.chime = value,
                 "progress" if crate::model::valid_progress(&value, false) => s.progress = value,
                 "card_look" if crate::model::valid_card(&value, false) => s.card = value,
-                "digits" if crate::model::valid_digits(&value) => s.digits = value,
+                "digits" if crate::model::valid_digits(&value, false) => s.digits = value,
                 "notify" => s.notify = truthy,
                 "reduce_motion" => s.reduce_motion = truthy,
                 "routines" => match serde_json::from_str(&value) {
@@ -1072,6 +1104,7 @@ impl qobject::App {
                 "chime": t.chime,
                 "progress": t.progress,
                 "card": t.card,
+                "digits": t.digits,
                 "routine": t.routine(),
                 "state": t.state.code(),
             })

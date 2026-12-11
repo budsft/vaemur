@@ -151,6 +151,7 @@ TimerItem {
             text: dial.shownTime
             color: row.finished ? Ui.accent : Kirigami.Theme.textColor
             accent: Ui.accent
+            style: row.shownDigits
             font.pixelSize: 22 * row.s
             font.weight: Font.Medium
             font.features: { "tnum": 1 }
