@@ -133,7 +133,7 @@ ColumnLayout {
         Layout.fillWidth: true
         readonly property int shown: Math.min(4, steps.count)
         Layout.preferredHeight: shown * rowProbe.implicitHeight + Math.max(0, shown - 1) * stepList.spacing + 12
-        radius: 8
+        radius: 10
         color: Qt.alpha(Kirigami.Theme.textColor, 0.03)
         border.width: 1
         border.color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
@@ -141,15 +141,21 @@ ColumnLayout {
         ListView {
             id: stepList
             anchors.fill: parent
-            anchors.margins: 6
+            anchors.topMargin: 6
+            anchors.bottomMargin: 6
+            anchors.leftMargin: 12
+            anchors.rightMargin: 4
             clip: true
             spacing: 4
             model: steps
             boundsBehavior: Flickable.StopAtBounds
             // Always on: the bar gets its own lane rather than covering the
             // buttons (Breeze still hides it while everything fits).
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar { policy: QQC2.ScrollBar.AlwaysOn }
-            readonly property real lane: contentHeight > height ? 12 : 0
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: stepBar; policy: QQC2.ScrollBar.AlwaysOn }
+            readonly property bool scrolls: contentHeight > height + 1
+            // Rows keep 12 px clear of the right edge, as on the left, or of
+            // the scroll bar when there is one.
+            readonly property real lane: scrolls ? stepBar.width + 12 : 8
 
             delegate: RowLayout {
                 id: stepRow
@@ -166,7 +172,10 @@ ColumnLayout {
                     Layout.preferredWidth: 20
                 }
                 QQC2.TextField {
+                    // Step names are short: the field stops growing, and the
+                    // spare room goes before the buttons.
                     Layout.fillWidth: true
+                    Layout.maximumWidth: 180
                     text: stepRow.label
                     placeholderText: "Step " + (stepRow.index + 1)
                     onTextEdited: steps.setProperty(stepRow.index, "label", text)
@@ -186,6 +195,7 @@ ColumnLayout {
                         text = Util.formatShort(steps.get(stepRow.index).ms)
                     }
                 }
+                Item { Layout.fillWidth: true }
                 IconButton {
                     size: 26
                     icon: "go-up"
