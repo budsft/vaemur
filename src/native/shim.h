@@ -35,7 +35,8 @@ public:
     /// never finishes late. 0 or less disarms.
     Q_INVOKABLE void armDue(double epochMs);
     /// Shows a desktop notification. With a timer id of 0 or more it also
-    /// has a "Dismiss" button, which emits dismissRequested(timerId).
+    /// has "+1 min" and "+5 min" buttons (snoozeRequested) and "Dismiss"
+    /// (dismissRequested).
     Q_INVOKABLE void notify(const QString &summary, const QString &body, int timerId = -1);
     /// Plays a chime twice (a repeating timer's round). Chimes run in
     /// PipeWire's or PulseAudio's player, out of process, so no audio stack
@@ -66,6 +67,7 @@ Q_SIGNALS:
     void due();
     void activateRequested();
     void dismissRequested(int timerId);
+    void snoozeRequested(int timerId, int ms);
     void ringingChanged();
     void chimeChanged();
     void trayActivated();

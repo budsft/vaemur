@@ -2,7 +2,7 @@
 //! of the current group's timers, so a delegate only re-evaluates when its
 //! own row changes, never on a clock tick.
 
-use crate::model::{AnimChoice, State, TimerState};
+use crate::model::{AnimChoice, Finished, Routine, State, TimerState};
 use crate::store;
 use core::pin::Pin;
 use cxx_qt::CxxQtType;
@@ -121,6 +121,10 @@ pub mod qobject {
             repeating: bool,
         );
 
+        /// A routine moved on to its next step: play a cue (when `cue`).
+        #[qsignal]
+        fn routine_step(self: Pin<&mut App>, timer_id: i32, label: QString, step: QString, cue: bool, chime: QString);
+
         #[qinvokable]
         fn add_group(self: Pin<&mut App>, name: &QString, icon: &QString, accent: &QString) -> i32;
         #[qinvokable]
@@ -147,6 +151,19 @@ pub mod qobject {
         /// Sets the template's progress style: a style, "random" or "inherit".
         #[qinvokable]
         fn set_template_progress(self: Pin<&mut App>, group: i32, style: &QString);
+        /// Makes a timer a routine, from JSON ({"steps":[{"label","duration_ms"}],
+        /// "rounds","cue"}); an empty string makes it a plain timer again.
+        #[qinvokable]
+        fn set_timer_routine(self: Pin<&mut App>, group: i32, row: i32, json: &QString);
+        /// The same for a group's template.
+        #[qinvokable]
+        fn set_template_routine(self: Pin<&mut App>, group: i32, json: &QString);
+        /// Adds time to a timer by id (a snooze from its notification).
+        #[qinvokable]
+        fn add_time_id(self: Pin<&mut App>, timer_id: i32, ms: f64);
+        /// Jumps a routine to its next step.
+        #[qinvokable]
+        fn skip_step(self: Pin<&mut App>, group: i32, row: i32);
         /// Sets the template's card look: a look, "random" or "inherit".
         #[qinvokable]
         fn set_template_card(self: Pin<&mut App>, group: i32, look: &QString);
@@ -244,6 +261,9 @@ const ROLE_FINISHED_AT: i32 = 0x010B;
 const ROLE_PROGRESS: i32 = 0x010C;
 const ROLE_CARD: i32 = 0x010D;
 const ROLE_SPAN: i32 = 0x010E;
+const ROLE_ROUTINE: i32 = 0x010F;
+const ROLE_STEP: i32 = 0x0110;
+const ROLE_ROUND: i32 = 0x0111;
 
 pub struct AppRust {
     current_group: i32,
@@ -339,7 +359,7 @@ impl qobject::App {
             return QVariant::default();
         };
         let (end, remaining, finished_at) = match t.state {
-            TimerState::Idle => (0, t.duration_ms, 0),
+            TimerState::Idle => (0, t.step_duration(), 0),
             TimerState::Running { end_ms } => (end_ms, 0, 0),
             TimerState::Paused { remaining_ms } => (0, remaining_ms, 0),
             TimerState::Finished { at_ms } => (0, 0, at_ms),
@@ -360,6 +380,12 @@ impl qobject::App {
             ROLE_PROGRESS => QVariant::from(&qs(&t.progress)),
             ROLE_CARD => QVariant::from(&qs(&t.card)),
             ROLE_SPAN => QVariant::from(&(t.span() as f64)),
+            ROLE_ROUTINE => QVariant::from(&qs(&t
+                .routine()
+                .map(|r| serde_json::to_string(r).unwrap_or_default())
+                .unwrap_or_default())),
+            ROLE_STEP => QVariant::from(&(t.step as i32)),
+            ROLE_ROUND => QVariant::from(&(t.round as i32)),
             _ => QVariant::default(),
         }
     }
@@ -382,6 +408,9 @@ impl qobject::App {
             (ROLE_PROGRESS, "progressStyle"),
             (ROLE_CARD, "cardLook"),
             (ROLE_SPAN, "spanMs"),
+            (ROLE_ROUTINE, "routineJson"),
+            (ROLE_STEP, "stepIndex"),
+            (ROLE_ROUND, "round"),
         ] {
             roles.insert(role, QByteArray::from(name));
         }
@@ -456,6 +485,9 @@ impl qobject::App {
                     "remainingMs": t.remaining_at(now),
                     "durationMs": t.duration_ms,
                     "spanMs": t.span(),
+                    "routine": t.routine(),
+                    "step": t.step,
+                    "round": t.round,
                     "id": t.id,
                     "startSerial": t.start_serial,
                     "animKind": t.last_anim.map(|k| k.name()).unwrap_or(""),
@@ -656,6 +688,41 @@ impl qobject::App {
         }
         self.as_mut().refresh(false);
         self.persist();
+    }
+
+    pub fn set_timer_routine(self: Pin<&mut Self>, group: i32, row: i32, json: &QString) {
+        let routine = parse_routine(&json.to_string());
+        self.timer_action(group, row, |s, g, t, _| s.set_timer_routine(g, t, routine));
+    }
+
+    pub fn set_template_routine(mut self: Pin<&mut Self>, group: i32, json: &QString) {
+        let routine = parse_routine(&json.to_string()).and_then(Routine::normalized);
+        {
+            let mut rust = self.as_mut().rust_mut();
+            let Some(g) = rust.state.groups.get_mut(idx(group)) else {
+                return;
+            };
+            g.template.routine = routine;
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    pub fn add_time_id(self: Pin<&mut Self>, timer_id: i32, ms: f64) {
+        let Some((g, t)) = u32::try_from(timer_id).ok().and_then(|id| self.state.find(id)) else {
+            return;
+        };
+        self.add_time(g as i32, t as i32, ms);
+    }
+
+    pub fn skip_step(mut self: Pin<&mut Self>, group: i32, row: i32) {
+        let (g, t) = (idx(group), idx(row));
+        let now = now_ms();
+        let Some(f) = self.as_mut().rust_mut().state.skip_step(g, t, now) else {
+            return;
+        };
+        self.as_mut().after_timer_change(g, t);
+        self.as_mut().announce(f);
     }
 
     pub fn set_template_card(mut self: Pin<&mut Self>, group: i32, look: &QString) {
@@ -936,6 +1003,31 @@ impl qobject::App {
                 "card_look" if crate::model::valid_card(&value, false) => s.card = value,
                 "notify" => s.notify = truthy,
                 "reduce_motion" => s.reduce_motion = truthy,
+                "routines" => match serde_json::from_str(&value) {
+                    Ok(list) => s.routines = crate::model::normalize_routines(list),
+                    Err(e) => {
+                        eprintln!("vaemur: bad routines: {e}");
+                        return;
+                    }
+                },
+                "durations" => match serde_json::from_str(&value) {
+                    Ok(list) => s.durations = crate::model::normalize_durations(list),
+                    Err(e) => {
+                        eprintln!("vaemur: bad durations: {e}");
+                        return;
+                    }
+                },
+                "reset_durations" => s.durations = crate::model::default_durations(),
+                // Puts back the built-in routines that were deleted.
+                "restore_routines" => {
+                    for d in crate::model::default_routines() {
+                        if s.routines.len() < crate::model::MAX_SAVED_ROUTINES
+                            && !s.routines.iter().any(|r| r.name == d.name)
+                        {
+                            s.routines.push(d);
+                        }
+                    }
+                }
                 _ => {
                     eprintln!("vaemur: unknown setting {key}");
                     return;
@@ -973,6 +1065,7 @@ impl qobject::App {
                 "chime": t.chime,
                 "progress": t.progress,
                 "card": t.card,
+                "routine": t.routine(),
                 "state": t.state.code(),
             })
             .to_string()),
@@ -995,16 +1088,38 @@ impl qobject::App {
         }
         self.as_mut().refresh(false);
         self.persist();
-        let global_sound = self.state.settings.sound;
         for f in finished {
-            self.as_mut().timer_finished(
+            self.as_mut().announce(f);
+        }
+    }
+
+    /// Tells QML a timer finished, or a routine stepped on.
+    fn announce(mut self: Pin<&mut Self>, f: Finished) {
+        let sound = f.sound && self.state.settings.sound;
+        match f.step {
+            Some(step) => self.as_mut().routine_step(
+                f.id as i32,
+                qs(&f.label),
+                qs(&step),
+                f.cue && sound,
+                qs(&f.chime),
+            ),
+            None => self.as_mut().timer_finished(
                 f.id as i32,
                 qs(&f.group),
                 qs(&f.label),
-                f.sound && global_sound,
+                sound,
                 qs(&f.chime),
                 f.repeating,
-            );
+            ),
         }
     }
+}
+
+/// A routine from the editors' JSON; None for "" or anything unreadable.
+fn parse_routine(json: &str) -> Option<Routine> {
+    if json.trim().is_empty() {
+        return None;
+    }
+    serde_json::from_str::<Routine>(json).ok()
 }

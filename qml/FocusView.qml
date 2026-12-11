@@ -60,6 +60,9 @@ Item {
                     progressStyle: slot.model.progressStyle
                     cardLook: slot.model.cardLook
                     spanMs: slot.model.spanMs
+                    routineJson: slot.model.routineJson
+                    stepIndex: slot.model.stepIndex
+                    round: slot.model.round
                     total: view.count
                 }
             }
@@ -107,6 +110,10 @@ Item {
             finished: ft.finished
             timeText: ft.timeText
             subtitle: ft.subtitle
+            subtitleStrong: ft.subtitleStrong
+            breathMode: ft.breathMode
+            endMs: ft.endMs
+            spanMs: ft.spanMs
             progressStyle: ft.shownProgress
             TapHandler { onTapped: ft.primary() }
         }

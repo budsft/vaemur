@@ -62,7 +62,8 @@ QtObject {
         { key: "potion", name: "Potion", hint: "A flask of glowing liquid running low", shape: true, below: true },
         { key: "sunset", name: "Sunset", hint: "The sun crosses the sky into night", shape: true, below: true },
         { key: "segments", name: "Segments", hint: "Sixty lights going dark one by one", shape: true },
-        { key: "disc", name: "Disc", hint: "A shrinking wedge, like a kitchen time-timer", shape: true, below: true }
+        { key: "disc", name: "Disc", hint: "A shrinking wedge, like a kitchen time-timer", shape: true, below: true },
+        { key: "breath", name: "Breath", hint: "An orb to breathe with: it grows as you breathe in", shape: true, below: true }
     ]
 
     function progressInfo(key) {
@@ -71,6 +72,43 @@ QtObject {
     }
     function progressIsShape(key) { return !!progressInfo(key).shape }
     function progressTextBelow(key) { return !!progressInfo(key).below }
+
+    // Routines to start from: [label, seconds] steps, rounds (0 = until
+    // stopped).
+    /// "4 steps × 6 · 1:36" for a routine ({steps:[{label,duration_ms}], rounds}).
+    function routineSummary(r) {
+        if (!r || !r.steps || !r.steps.length)
+            return "No steps"
+        const one = r.steps.reduce((sum, st) => sum + st.duration_ms, 0)
+        const n = r.steps.length + (r.steps.length === 1 ? " step" : " steps")
+        return r.rounds === 0 ? n + " · repeats · " + formatShort(one) + " a round"
+             : r.rounds > 1 ? n + " × " + r.rounds + " · " + formatShort(one * r.rounds)
+             : n + " · " + formatShort(one)
+    }
+
+    /// "90", "1:30", "1m30s", "25m", "1h 5m", "0:00:45" -> ms; -1 if unreadable.
+    /// A bare number is seconds.
+    function parseDuration(text) {
+        const t = String(text).trim().toLowerCase()
+        if (!t.length)
+            return -1
+        let m = t.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/)
+        if (m)
+            return m[3] !== undefined ? ((+m[1] * 60 + +m[2]) * 60 + +m[3]) * 1000 : (+m[1] * 60 + +m[2]) * 1000
+        if (/^\d+(\.\d+)?$/.test(t))
+            return Math.round(+t * 1000)
+        m = t.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:in(?:utes?|s)?)?)?\s*(?:(\d+(?:\.\d+)?)\s*s(?:ec(?:onds?|s)?)?)?$/)
+        if (m && (m[1] || m[2] || m[3]))
+            return Math.round(((+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0))) * 1000)
+        return -1
+    }
+
+    /// 4000 -> "0:04", 1500000 -> "25:00", 3900000 -> "1:05:00".
+    function formatShort(ms) {
+        const s = Math.max(0, Math.round(ms / 1000))
+        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60
+        return h > 0 ? h + ":" + pad(m) + ":" + pad(sec) : m + ":" + pad(sec)
+    }
 
     // Keep in step with CARD_LOOKS in src/model.rs. Dark looks switch the
     // card to light text; moving ones animate while their timer runs.

@@ -25,6 +25,7 @@ Item {
         { name: "Start animation", icon: "media-playback-start", hint: "Plays when a timer starts", body: startSection },
         { name: "Progress style", icon: "chronometer", hint: "How a running timer shows the time left", body: progressSection },
         { name: "Card look", icon: "preferences-desktop-wallpaper", hint: "What a timer's card is filled with", body: cardSection },
+        { name: "Presets", icon: "bookmarks", hint: "Quick durations and routines", body: presetsSection },
         { name: "Alerts", icon: "preferences-desktop-notification-bell", hint: "When a timer is done", body: alertsSection },
         { name: "About", icon: "help-about", hint: "Vaemur", body: aboutSection }
     ]
@@ -126,6 +127,10 @@ Item {
         anchors.bottomMargin: 8
         contentWidth: availableWidth
         clip: true
+        // Breeze draws an as-needed scroll bar over the content; one that is
+        // always on gets its own lane instead.
+        QQC2.ScrollBar.vertical.policy: contentHeight > height + 1 ? QQC2.ScrollBar.AlwaysOn
+                                                                   : QQC2.ScrollBar.AlwaysOff
 
         Column {
             width: scroll.availableWidth
@@ -281,6 +286,18 @@ Item {
                 value: page.s.card_look || "plain"
                 onPicked: key => Ui.setSetting("card_look", key)
             }
+        }
+    }
+
+    Component {
+        id: presetsSection
+        Column {
+            spacing: 10
+            Kirigami.Heading { level: 4; text: "Durations"; opacity: 0.85 }
+            DurationList { width: parent.width }
+            Item { width: 1; height: 10 }
+            Kirigami.Heading { level: 4; text: "Routines"; opacity: 0.85 }
+            RoutineList { width: parent.width }
         }
     }
 

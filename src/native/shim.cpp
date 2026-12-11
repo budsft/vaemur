@@ -160,7 +160,9 @@ void Integration::notify(const QString &summary, const QString &body, int timerI
     hints.insert(QStringLiteral("category"), QStringLiteral("x-kde.timer"));
     QStringList actions{QStringLiteral("default"), QStringLiteral("Show")};
     if (timerId >= 0)
-        actions << QStringLiteral("dismiss") << QStringLiteral("Dismiss");
+        actions << QStringLiteral("snooze-1") << QStringLiteral("+1 min")
+                << QStringLiteral("snooze-5") << QStringLiteral("+5 min")
+                << QStringLiteral("dismiss") << QStringLiteral("Dismiss");
     msg << QStringLiteral("Vaemur") << uint(0) << kAppIcon << summary << body << actions << hints << int(-1);
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, timerId](QDBusPendingCallWatcher *w) {
@@ -271,6 +273,8 @@ void Integration::onNotificationAction(uint id, const QString &action)
         Q_EMIT activateRequested();
     else if (action == QLatin1String("dismiss"))
         Q_EMIT dismissRequested(timerId);
+    else if (action.startsWith(QLatin1String("snooze-")))
+        Q_EMIT snoozeRequested(timerId, action.mid(7).toInt() * 60000);
 }
 
 void Integration::Activate(const QString &activationToken)
@@ -502,6 +506,11 @@ Background::Background(QObject *parent)
         bg_dismiss(timerId);
         update(false);
     });
+    connect(this, &Integration::snoozeRequested, this, [this](int timerId, int ms) {
+        bg_snooze(timerId, ms);
+        armDue(bg_next_due());
+        update(false);
+    });
     processDue();
 }
 
@@ -510,10 +519,16 @@ void Background::processDue()
     const rust::Vec<rust::String> finished = bg_process_due();
     QString chime;
     for (const rust::String &line : finished) {
-        // summary \t body \t sound \t notify \t dismissId \t chime
+        // summary \t body \t sound \t notify \t dismissId \t chime \t step
         const QStringList parts = fromRust(line).split(QLatin1Char('\t'));
-        if (parts.size() < 6)
+        if (parts.size() < 7)
             continue;
+        if (!parts[6].isEmpty()) {
+            // A routine stepped on: one soft cue, no notification.
+            if (parts[2] == QLatin1String("1"))
+                previewChime(parts[5]);
+            continue;
+        }
         if (parts[3] == QLatin1String("1"))
             notify(parts[0], parts[1], parts[4].toInt());
         if (parts[2] == QLatin1String("1"))

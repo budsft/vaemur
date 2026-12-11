@@ -31,7 +31,7 @@ void main() {
     // Glow, stronger the more of the moon is lit, breathing while running.
     float breathe = 0.85 + 0.15 * sin(time * 1.3) * energy;
     vec3 glowCol = mix(color.rgb, vec3(1.0), 0.55);
-    col = over(col, glowc(glowCol, exp(-max(d - r, 0.0) * 7.0) * 0.35 * lv * breathe * step(r, d)));
+    col = over(col, glowc(glowCol, exp(-max(d - r, 0.0) * 7.0) * 0.35 * lv * breathe * step(r, d) * roundFade()));
 
     if (d < r + px()) {
         vec2 q = p / r;
@@ -52,5 +52,5 @@ void main() {
         vec3 c = mix(darkSide, albedo * (0.6 + 0.4 * z), lit);
         col = over(col, paint(c, fill(d - r)));
     }
-    fragColor = col * qt_Opacity;
+    fragColor = col * qt_Opacity * boxFade();
 }

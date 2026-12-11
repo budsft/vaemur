@@ -38,9 +38,9 @@ pub fn valid_chime(choice: &str, allow_inherit: bool) -> bool {
 /// animated ring shaders (qml/ProgressFx.qml). Shapes: whole other pictures
 /// of the time left (qml/ShapeFx.qml). A style choice is one of these,
 /// "random", or (for templates and timers) "inherit".
-pub const PROGRESS_STYLES: [&str; 16] = [
+pub const PROGRESS_STYLES: [&str; 17] = [
     "classic", "electric", "plasma", "flame", "neon", "aurora", "stardust", "heartbeat", "wave",
-    "hourglass", "moon", "candle", "potion", "sunset", "segments", "disc",
+    "hourglass", "moon", "candle", "potion", "sunset", "segments", "disc", "breath",
 ];
 
 fn default_progress() -> String {
@@ -191,6 +191,109 @@ impl TimerState {
     }
 }
 
+/// One step of a routine, such as "Inhale" for 4 seconds.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Step {
+    pub label: String,
+    pub duration_ms: i64,
+}
+
+/// A routine: steps played in order, `rounds` times over (0 = until it is
+/// stopped). Breathing, stretching, meditation bells, Pomodoro.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Routine {
+    pub steps: Vec<Step>,
+    #[serde(default = "one")]
+    pub rounds: u32,
+    /// A soft cue (the chime, once) when a step changes.
+    #[serde(default = "default_true")]
+    pub cue: bool,
+}
+
+fn one() -> u32 {
+    1
+}
+
+impl Routine {
+    /// Cleans a routine from the UI: trimmed labels, sane durations and
+    /// rounds. None when it has no steps.
+    pub fn normalized(mut self) -> Option<Routine> {
+        self.steps.retain(|s| s.duration_ms > 0);
+        self.steps.truncate(64);
+        for s in &mut self.steps {
+            s.label = s.label.trim().chars().take(40).collect();
+            s.duration_ms = clamp_duration(s.duration_ms);
+        }
+        self.rounds = self.rounds.min(999);
+        (!self.steps.is_empty()).then_some(self)
+    }
+}
+
+/// A routine kept under a name in Settings, offered as a preset in the
+/// timer and template editors. Stored flat: {name, hint, steps, rounds, cue}.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedRoutine {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hint: String,
+    #[serde(flatten)]
+    pub routine: Routine,
+}
+
+/// The most routines Settings keeps.
+pub const MAX_SAVED_ROUTINES: usize = 50;
+
+/// The routines a new install starts with.
+pub fn default_routines() -> Vec<SavedRoutine> {
+    let r = |name: &str, hint: &str, rounds: u32, steps: &[(&str, i64)]| SavedRoutine {
+        name: name.into(),
+        hint: hint.into(),
+        routine: Routine {
+            steps: steps
+                .iter()
+                .map(|&(label, secs)| Step { label: label.into(), duration_ms: secs * 1000 })
+                .collect(),
+            rounds,
+            cue: true,
+        },
+    };
+    vec![
+        r("Pomodoro", "Four focus sessions with short breaks, then a long one", 1, &[
+            ("Focus", 1500), ("Short break", 300), ("Focus", 1500), ("Short break", 300),
+            ("Focus", 1500), ("Short break", 300), ("Focus", 1500), ("Long break", 900),
+        ]),
+        r("Box breathing", "In, hold, out, hold: four counts each", 6, &[
+            ("Inhale", 4), ("Hold", 4), ("Exhale", 4), ("Hold", 4),
+        ]),
+        r("4-7-8 breathing", "A calming breath before sleep", 4, &[("Inhale", 4), ("Hold", 7), ("Exhale", 8)]),
+        r("Calm breathing", "Slow, even breaths", 10, &[("Inhale", 5), ("Exhale", 5)]),
+        r("Meditation", "A bell to settle in, and one to come back", 1, &[
+            ("Settle", 60), ("Meditate", 600), ("Return", 60),
+        ]),
+        r("Stretching", "Hold each stretch, rest between", 8, &[("Stretch", 30), ("Rest", 10)]),
+        r("HIIT", "Hard work, short rest", 8, &[("Work", 40), ("Rest", 20)]),
+        r("Eye breaks (20-20-20)", "Every 20 minutes, look far away for 20 seconds", 0, &[
+            ("Screen time", 1200), ("Look far away", 20),
+        ]),
+    ]
+}
+
+/// Cleans saved routines from the UI: named, sane, at most
+/// [`MAX_SAVED_ROUTINES`]; ones with no steps are dropped.
+pub fn normalize_routines(list: Vec<SavedRoutine>) -> Vec<SavedRoutine> {
+    list.into_iter()
+        .filter_map(|s| {
+            let name: String = s.name.trim().chars().take(40).collect();
+            Some(SavedRoutine {
+                name: if name.is_empty() { "Routine".into() } else { name },
+                hint: s.hint.trim().chars().take(120).collect(),
+                routine: s.routine.normalized()?,
+            })
+        })
+        .take(MAX_SAVED_ROUTINES)
+        .collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Timer {
     pub id: u32,
@@ -213,6 +316,14 @@ pub struct Timer {
     pub card: String,
     #[serde(flatten)]
     pub state: TimerState,
+    /// Steps to play instead of one countdown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub routine: Option<Routine>,
+    /// Where a routine is: its step and round (0-based).
+    #[serde(default, skip_serializing_if = "is_zero_usize")]
+    pub step: usize,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub round: u32,
     /// The chime a finished timer rings with (Random already picked).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub ring: String,
@@ -236,21 +347,40 @@ pub struct Timer {
 fn is_zero(v: &i64) -> bool {
     *v == 0
 }
+fn is_zero_usize(v: &usize) -> bool {
+    *v == 0
+}
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
 
 impl Timer {
+    pub fn routine(&self) -> Option<&Routine> {
+        self.routine.as_ref().filter(|r| !r.steps.is_empty())
+    }
+
+    /// How long the current countdown is: the routine's current step, or
+    /// the timer's duration.
+    pub fn step_duration(&self) -> i64 {
+        match self.routine() {
+            Some(r) => r.steps[self.step.min(r.steps.len() - 1)].duration_ms,
+            None => self.duration_ms,
+        }
+    }
+
     /// The length of the current run (what the ring measures against).
     pub fn span(&self) -> i64 {
         if self.span_ms > 0 {
             self.span_ms
         } else {
-            self.duration_ms
+            self.step_duration()
         }
     }
 
     /// Milliseconds left at `now` (never negative; Finished is 0).
     pub fn remaining_at(&self, now: i64) -> i64 {
         match self.state {
-            TimerState::Idle => self.duration_ms,
+            TimerState::Idle => self.step_duration(),
             TimerState::Running { end_ms } => (end_ms - now).max(0),
             TimerState::Paused { remaining_ms } => remaining_ms,
             TimerState::Finished { .. } => 0,
@@ -272,6 +402,9 @@ pub struct Template {
     pub progress: String,
     /// A card look, "random" or "inherit" (the global setting).
     pub card: String,
+    /// New timers play these steps instead of one countdown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub routine: Option<Routine>,
     pub auto_start: bool,
 }
 
@@ -286,6 +419,7 @@ impl Default for Template {
             chime: inherit(),
             progress: inherit(),
             card: inherit(),
+            routine: None,
             auto_start: false,
         }
     }
@@ -329,6 +463,28 @@ pub struct Settings {
     pub reduce_motion: bool,
     /// Remembered window size for each view mode.
     pub sizes: std::collections::BTreeMap<String, [i32; 2]>,
+    /// Routines offered as presets in the editors, edited in Settings.
+    pub routines: Vec<SavedRoutine>,
+    /// One-tap durations under the duration wheels, in seconds.
+    pub durations: Vec<u32>,
+}
+
+/// The most duration presets Settings keeps.
+pub const MAX_DURATIONS: usize = 24;
+
+/// The duration presets a new install starts with (seconds).
+pub fn default_durations() -> Vec<u32> {
+    vec![10, 30, 60, 180, 300, 600, 900, 1500, 2700, 3600]
+}
+
+/// Cleans duration presets from the UI: in range, sorted, no repeats.
+pub fn normalize_durations(mut list: Vec<u32>) -> Vec<u32> {
+    let max = (MAX_DURATION_MS / 1000) as u32;
+    list.retain(|&s| s >= 1 && s <= max);
+    list.sort_unstable();
+    list.dedup();
+    list.truncate(MAX_DURATIONS);
+    list
 }
 
 impl Default for Settings {
@@ -348,6 +504,8 @@ impl Default for Settings {
             notify: true,
             reduce_motion: false,
             sizes: Default::default(),
+            routines: default_routines(),
+            durations: default_durations(),
         }
     }
 }
@@ -362,6 +520,10 @@ pub struct Finished {
     /// The chime to play (resolved, never "random" or "inherit").
     pub chime: String,
     pub repeating: bool,
+    /// A routine moved on to this step: a cue, not a finish.
+    pub step: Option<String>,
+    /// Whether that step change wants its cue sound.
+    pub cue: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -575,6 +737,7 @@ impl State {
         self.groups[g].timers[idx].chime = tpl.chime;
         self.groups[g].timers[idx].progress = tpl.progress;
         self.groups[g].timers[idx].card = tpl.card;
+        self.groups[g].timers[idx].routine = tpl.routine;
         if tpl.auto_start {
             self.start(g, idx, now);
         }
@@ -606,6 +769,9 @@ impl State {
             progress: inherit(),
             card: inherit(),
             state: TimerState::Idle,
+            routine: None,
+            step: 0,
+            round: 0,
             span_ms: 0,
             ring: String::new(),
             quiet: false,
@@ -670,6 +836,53 @@ impl State {
         let timer = self.groups[g].timers.remove(t);
         self.groups[target].timers.push(timer);
         Some(self.groups[target].timers.len() - 1)
+    }
+
+    /// Makes a timer a routine (or a plain timer again with None). A
+    /// running or paused one starts over.
+    pub fn set_timer_routine(&mut self, g: usize, t: usize, routine: Option<Routine>) -> bool {
+        let Some(timer) = self.timer_mut(g, t) else {
+            return false;
+        };
+        let routine = routine.and_then(Routine::normalized);
+        if timer.routine == routine {
+            return false;
+        }
+        timer.routine = routine;
+        timer.step = 0;
+        timer.round = 0;
+        timer.span_ms = 0;
+        if !matches!(timer.state, TimerState::Idle) {
+            timer.state = TimerState::Idle;
+        }
+        true
+    }
+
+    /// Jumps a running or paused routine to its next step (finishing it
+    /// after the last one). Returns what happened, as process_due would.
+    pub fn skip_step(&mut self, g: usize, t: usize, now: i64) -> Option<Finished> {
+        let timer = self.timer_mut(g, t)?;
+        timer.routine()?;
+        match timer.state {
+            TimerState::Running { .. } => timer.state = TimerState::Running { end_ms: now },
+            TimerState::Paused { .. } => {
+                // Step on, staying paused.
+                timer.state = TimerState::Running { end_ms: now };
+                let (_, mut finished) = self.process_due_one(g, t, now);
+                let timer = self.timer_mut(g, t)?;
+                if let TimerState::Running { end_ms } = timer.state {
+                    timer.state = TimerState::Paused { remaining_ms: end_ms - now };
+                }
+                return finished.pop();
+            }
+            _ => return None,
+        }
+        let (_, mut finished) = self.process_due_one(g, t, now);
+        finished.pop()
+    }
+
+    fn process_due_one(&mut self, g: usize, t: usize, now: i64) -> (Vec<(usize, usize)>, Vec<Finished>) {
+        self.process_due_where(now, Some((g, t)))
     }
 
     /// Sets a timer's chime choice (a name, "random" or "inherit").
@@ -758,14 +971,21 @@ impl State {
         let Some(timer) = self.timer(g, t) else {
             return false;
         };
-        let end_ms = match timer.state {
-            TimerState::Running { .. } => return false,
-            TimerState::Paused { remaining_ms } => now + remaining_ms.max(0),
-            TimerState::Idle | TimerState::Finished { .. } => now + timer.duration_ms,
-        };
+        if matches!(timer.state, TimerState::Running { .. }) {
+            return false;
+        }
         let fresh = !matches!(timer.state, TimerState::Paused { .. });
         let anim = if fresh { self.resolve_anim(g, t) } else { None };
         let timer = self.timer_mut(g, t).expect("checked above");
+        if fresh {
+            // A routine starts over from its first step.
+            timer.step = 0;
+            timer.round = 0;
+        }
+        let end_ms = match timer.state {
+            TimerState::Paused { remaining_ms } => now + remaining_ms.max(0),
+            _ => now + timer.step_duration(),
+        };
         timer.state = TimerState::Running { end_ms };
         if fresh {
             timer.span_ms = 0;
@@ -803,6 +1023,8 @@ impl State {
             Some(timer) if timer.state != TimerState::Idle => {
                 timer.state = TimerState::Idle;
                 timer.span_ms = 0;
+                timer.step = 0;
+                timer.round = 0;
                 true
             }
             _ => false,
@@ -844,6 +1066,10 @@ impl State {
         match self.timer_mut(g, t) {
             Some(timer) if matches!(timer.state, TimerState::Finished { .. }) => {
                 timer.state = TimerState::Idle;
+                // A routine goes back to its first step.
+                timer.step = 0;
+                timer.round = 0;
+                timer.span_ms = 0;
                 true
             }
             _ => false,
@@ -856,14 +1082,66 @@ impl State {
     /// roll over to their next cycle. Returns (group, timer) indices that
     /// changed plus what to notify about.
     pub fn process_due(&mut self, now: i64) -> (Vec<(usize, usize)>, Vec<Finished>) {
+        self.process_due_where(now, None)
+    }
+
+    /// process_due, for every timer or only the one given.
+    fn process_due_where(&mut self, now: i64, only: Option<(usize, usize)>) -> (Vec<(usize, usize)>, Vec<Finished>) {
         let mut changed = Vec::new();
         let mut finished = Vec::new();
         for (gi, group) in self.groups.iter_mut().enumerate() {
             for (ti, timer) in group.timers.iter_mut().enumerate() {
+                if only.is_some_and(|o| o != (gi, ti)) {
+                    continue;
+                }
                 let TimerState::Running { end_ms } = timer.state else {
                     continue;
                 };
                 if end_ms > now {
+                    continue;
+                }
+                if let Some(r) = timer.routine().cloned() {
+                    // Move on through the steps that are due; stop after
+                    // the last step of the last round.
+                    let (mut step, mut round, mut end) = (timer.step, timer.round, end_ms);
+                    let mut done = false;
+                    for _ in 0..100_000 {
+                        step += 1;
+                        if step >= r.steps.len() {
+                            step = 0;
+                            round += 1;
+                            if r.rounds != 0 && round >= r.rounds {
+                                done = true;
+                                break;
+                            }
+                        }
+                        end += r.steps[step].duration_ms.max(1000);
+                        if end > now {
+                            break;
+                        }
+                    }
+                    timer.span_ms = 0;
+                    if done {
+                        timer.state = TimerState::Finished { at_ms: end };
+                        timer.step = r.steps.len() - 1;
+                        timer.round = r.rounds.max(1) - 1;
+                        timer.quiet = false;
+                    } else {
+                        timer.state = TimerState::Running { end_ms: end };
+                        timer.step = step;
+                        timer.round = round;
+                    }
+                    changed.push((gi, ti));
+                    finished.push(Finished {
+                        id: timer.id,
+                        group: group.name.clone(),
+                        label: timer.label.clone(),
+                        sound: timer.sound,
+                        chime: String::new(),
+                        repeating: false,
+                        step: (!done).then(|| r.steps[step].label.clone()),
+                        cue: r.cue,
+                    });
                     continue;
                 }
                 if timer.repeat && timer.duration_ms > 0 {
@@ -885,12 +1163,14 @@ impl State {
                     sound: timer.sound,
                     chime: String::new(),
                     repeating: timer.repeat,
+                    step: None,
+                    cue: false,
                 });
             }
         }
         for (f, &(g, t)) in finished.iter_mut().zip(&changed) {
             f.chime = self.resolve_chime(g, t);
-            if !f.repeating {
+            if !f.repeating && f.step.is_none() {
                 self.groups[g].timers[t].ring = f.chime.clone();
             }
         }
@@ -1303,5 +1583,113 @@ mod tests {
         s.process_due(400_000);
         s.add_time(0, a, 60_000, 400_000);
         assert_eq!(s.groups[0].timers[a].span(), 60_000);
+    }
+
+    fn breathing() -> Routine {
+        Routine {
+            steps: vec![
+                Step { label: "Inhale".into(), duration_ms: 4000 },
+                Step { label: "Hold".into(), duration_ms: 7000 },
+                Step { label: "Exhale".into(), duration_ms: 8000 },
+            ],
+            rounds: 2,
+            cue: true,
+        }
+    }
+
+    #[test]
+    fn routines_step_through_rounds_and_then_finish() {
+        let mut s = state();
+        let a = s.add_from_template(0, 0).unwrap();
+        assert!(s.set_timer_routine(0, a, Some(breathing())));
+        assert_eq!(s.groups[0].timers[a].remaining_at(0), 4000, "idle shows the first step");
+        s.start(0, a, 0);
+        assert_eq!(s.groups[0].timers[a].span(), 4000);
+
+        let (_, f) = s.process_due(4000);
+        assert_eq!(f.len(), 1);
+        assert_eq!(f[0].step.as_deref(), Some("Hold"), "a step change is a cue");
+        let t = &s.groups[0].timers[a];
+        assert_eq!((t.step, t.round), (1, 0));
+        assert_eq!(t.span(), 7000);
+        assert_eq!(t.remaining_at(4000), 7000);
+
+        // Asleep through several steps: catch up in one go.
+        let (_, f) = s.process_due(4000 + 7000 + 8000 + 4000 + 1);
+        assert_eq!(f[0].step.as_deref(), Some("Hold"));
+        let t = &s.groups[0].timers[a];
+        assert_eq!((t.step, t.round), (1, 1));
+
+        // The last step of the last round finishes it, ringing.
+        let (_, f) = s.process_due(60_000);
+        assert!(f[0].step.is_none());
+        assert!(matches!(s.groups[0].timers[a].state, TimerState::Finished { .. }));
+        assert_eq!(s.ringing_count(), 1);
+
+        // Dismissing puts it back at the start; so does starting again.
+        s.dismiss(0, a);
+        assert_eq!((s.groups[0].timers[a].step, s.groups[0].timers[a].round), (0, 0));
+        s.start(0, a, 100_000);
+        let t = &s.groups[0].timers[a];
+        assert_eq!((t.step, t.round), (0, 0));
+    }
+
+    #[test]
+    fn routines_skip_and_repeat_forever() {
+        let mut s = state();
+        let a = s.add_from_template(0, 0).unwrap();
+        let mut r = breathing();
+        r.rounds = 0;
+        s.set_timer_routine(0, a, Some(r));
+        s.start(0, a, 0);
+        let f = s.skip_step(0, a, 1000).unwrap();
+        assert_eq!(f.step.as_deref(), Some("Hold"));
+        assert_eq!(s.groups[0].timers[a].remaining_at(1000), 7000);
+        // Skipping while paused steps on and stays paused.
+        s.pause(0, a, 2000);
+        s.skip_step(0, a, 3000);
+        let t = &s.groups[0].timers[a];
+        assert_eq!(t.step, 2);
+        assert_eq!(t.state, TimerState::Paused { remaining_ms: 8000 });
+        // Endless: past the last round it keeps going.
+        s.start(0, a, 3000);
+        let (_, f) = s.process_due(3000 + 8000 + 4000 * 10 + 7000 * 10 + 8000 * 10);
+        assert!(f[0].step.is_some());
+        assert!(matches!(s.groups[0].timers[a].state, TimerState::Running { .. }));
+        // An empty routine is no routine.
+        let empty = Routine { steps: vec![], rounds: 1, cue: true };
+        s.set_timer_routine(0, a, Some(empty));
+        assert!(s.groups[0].timers[a].routine.is_none());
+    }
+
+    #[test]
+    fn saved_routines_default_round_trip_and_clean() {
+        // Old settings files without the field get the built-in routines.
+        let old: Settings = serde_json::from_str(r#"{"view":"compact"}"#).unwrap();
+        assert_eq!(old.routines, default_routines());
+        assert_eq!(old.durations, default_durations());
+        assert_eq!(normalize_durations(vec![300, 0, 10, 300, 400_000, 59]), vec![10, 59, 300]);
+        // Stored flat, and read back the same.
+        let json = serde_json::to_string(&old.routines[1]).unwrap();
+        assert!(json.contains(r#""name":"Box breathing""#) && json.contains(r#""rounds":6"#));
+        assert_eq!(serde_json::from_str::<SavedRoutine>(&json).unwrap(), old.routines[1]);
+        // An emptied list stays empty.
+        let mut s = Settings::default();
+        s.routines.clear();
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert!(back.routines.is_empty());
+        // Cleaning: names trimmed or filled in, empty routines dropped.
+        let list: Vec<SavedRoutine> = serde_json::from_str(
+            r#"[{"name":"  ","steps":[{"label":"A","duration_ms":5000}]},
+                {"name":"Empty","steps":[]},
+                {"name":" Mine ","steps":[{"label":"B","duration_ms":0},{"label":"C","duration_ms":3000}],"rounds":2}]"#,
+        )
+        .unwrap();
+        let clean = normalize_routines(list);
+        assert_eq!(clean.len(), 2);
+        assert_eq!(clean[0].name, "Routine");
+        assert_eq!(clean[1].name, "Mine");
+        assert_eq!(clean[1].routine.steps.len(), 1);
+        assert_eq!(clean[1].routine.rounds, 2);
     }
 }

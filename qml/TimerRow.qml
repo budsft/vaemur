@@ -101,6 +101,9 @@ TimerItem {
             finished: row.finished
             timeText: row.timeText
             progressStyle: row.shownProgress
+            breathMode: row.breathMode
+            endMs: row.endMs
+            spanMs: row.spanMs
 
             Kirigami.Icon {
                 anchors.centerIn: parent
@@ -132,9 +135,10 @@ TimerItem {
             }
             Text {
                 width: parent.width
-                text: row.subtitle + (row.repeat ? " · repeats" : "")
+                text: row.subtitle + (row.repeat && !row.isRoutine ? " · repeats" : "")
                 elide: Text.ElideRight
-                color: row.finished ? Ui.accent : Kirigami.Theme.disabledTextColor
+                color: row.finished || row.subtitleStrong ? Ui.accent : Kirigami.Theme.disabledTextColor
+                font.weight: row.subtitleStrong ? Font.DemiBold : Font.Normal
                 font.pixelSize: 11 * row.s
             }
         }
@@ -144,7 +148,7 @@ TimerItem {
             anchors.right: actions.left
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
-            text: row.timeText
+            text: dial.shownTime
             color: row.finished ? Ui.accent : Kirigami.Theme.textColor
             font.pixelSize: 22 * row.s
             font.weight: Font.Medium

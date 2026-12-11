@@ -15,6 +15,7 @@ layout(std140, binding = 0) uniform buf {
     float energy;    // 1 while running
     float onLight;   // 1 on a light background
     float done;      // 1 once finished
+    float guided;    // 1 when `level` follows a breathing routine (Breath)
 };
 
 const float PI = 3.14159265359;
@@ -60,5 +61,13 @@ vec2 P() { return (qt_TexCoord0 - 0.5) * 2.0; }
 float px() { return 2.0 / size; }
 // Coverage of a shape whose signed distance is d.
 float fill(float d) { float a = px(); return 1.0 - smoothstep(-a, a, d); }
+// Glows fade out in a circle well inside the square, so they never show its
+// edges.
+float roundFade() { return 1.0 - smoothstep(0.8, 0.99, length(P())); }
+// And everything fades just inside the square, as a last guard.
+float boxFade() {
+    vec2 p = abs(P());
+    return 1.0 - smoothstep(0.93, 1.0, max(p.x, p.y));
+}
 // A paint of color c where coverage is k.
 vec4 paint(vec3 c, float k) { return vec4(c, 1.0) * clamp(k, 0.0, 1.0); }

@@ -24,6 +24,11 @@ Item {
     required property string cardLook
     /// The current run's length: the duration plus any time added.
     required property double spanMs
+    /// A routine's steps and rounds as JSON ("" for a plain timer), and
+    /// where it is in them.
+    required property string routineJson
+    required property int stepIndex
+    required property int round
 
     property Dial dialItem: null
     /// Set while the timer is being dragged to a new place (TimerDrag).
@@ -57,7 +62,41 @@ Item {
         return Util.resolveProgress(progressStyle, g ? g.template.progress : "inherit",
                                     Ui.settings.progress, timerId * 7 + startSerial)
     }
+    readonly property var routine: routineJson.length > 0 ? JSON.parse(routineJson) : null
+    readonly property bool isRoutine: routine !== null
+    readonly property string stepLabel: isRoutine ? (routine.steps[Math.min(stepIndex, routine.steps.length - 1)].label || "Step " + (stepIndex + 1)) : ""
+    /// "2/4" rounds, or "2/3" steps for a routine of one round.
+    readonly property string routineCounter: !isRoutine ? ""
+        : (routine.rounds === 1 ? (stepIndex + 1) + "/" + routine.steps.length
+                                : (round + 1) + "/" + (routine.rounds === 0 ? "∞" : routine.rounds))
+    /// For the Breath shape: "in", "out", "high" (holding after a breath in),
+    /// "low" (holding after a breath out), or "free" when the steps aren't
+    /// breaths.
+    readonly property string breathMode: {
+        if (!isRoutine || !(running || paused))
+            return "free"
+        const kind = l => /inhale|breathe in|\bin\b/i.test(l) ? "in"
+                        : /exhale|breathe out|\bout\b/i.test(l) ? "out"
+                        : /hold|pause/i.test(l) ? "hold" : "other"
+        const k = kind(stepLabel)
+        if (k === "hold") {
+            const n = routine.steps.length
+            for (let i = 1; i < n; i++) {
+                const before = kind(routine.steps[(stepIndex - i + n) % n].label)
+                if (before === "in") return "high"
+                if (before === "out") return "low"
+            }
+            return "high"
+        }
+        return k === "other" ? "free" : k
+    }
+    /// The step's name, worth showing big while a routine runs.
+    readonly property bool subtitleStrong: isRoutine && (running || paused)
     readonly property string subtitle: finished ? "Done"
+        : isRoutine && running ? stepLabel + " · " + routineCounter
+        : isRoutine && paused ? "Paused · " + stepLabel
+        : isRoutine ? routine.steps.length + (routine.steps.length === 1 ? " step" : " steps")
+                      + (routine.rounds === 0 ? " · repeats" : routine.rounds > 1 ? " × " + routine.rounds : "")
         : running ? "ends " + Util.clockTime(endMs)
         : paused ? "Paused"
         : Util.formatDuration(durationMs)
@@ -69,8 +108,13 @@ Item {
     function remove() { App.removeTimer(group, index) }
     function edit() { Ui.editTimer(index) }
     function openFocus() { Ui.focusTimer(index) }
-    function duplicate() { App.addCustomTimer(group, label, durationMs, animation, repeat, sound, false) }
+    function duplicate() {
+        const r = App.addCustomTimer(group, label, durationMs, animation, repeat, sound, false)
+        if (r >= 0 && isRoutine)
+            App.setTimerRoutine(group, r, routineJson)
+    }
     function primary() { finished ? dismiss() : toggle() }
+    function skipStep() { App.skipStep(group, index) }
 
     function playStart() {
         if (dialItem && running)

@@ -4,28 +4,32 @@ A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigam
 
 - **Timer groups.** Keep timers in groups such as General, Cooking, Study or Work, each with its own icon and color. Add, rename, reorder and delete groups from the chips at the top.
 - **Templates.** Every group has a timer template: name, duration, start animation, repeat, chime, and "start right away". The **+** button opens a new timer filled in from it; right-click or hold **+** to edit the template itself. `N` adds a template timer straight away. Right-click a group tab to edit the group (name, icon, color) or its template.
+- **Quick durations.** The duration wheels have −/+ 1 min and 10 s buttons beside them (hold to repeat) and one-tap presets underneath, seconds included. Edit the presets in **Settings › Presets**, or keep the time shown with the editor's **+ Keep** chip.
 - **Start animations.** Ten of them: Ripple Bloom, Comet Sweep, Iris, Ember Burst, Liquid Rise, Aurora Sweep, Orbit Converge, Digit Cascade, Breath and Constellation. You can also pick **Random** (never the same one twice in a row) or **None**. Set one globally in Settings, per group in its template, or per timer.
+- **Routines.** Any timer can play a sequence of named steps for a number of rounds (or until stopped): breathing (Box, 4-7-8, calm), meditation bells, stretching, HIIT, Pomodoro with a long break, 20-20-20 eye breaks, or your own. Edit them or add more in **Settings › Presets**, or save an editor's steps with **Save as routine**. A soft cue marks each step and the full chime rings at the end; the card shows the step and round ("Inhale · 2/4"), and **Next step** skips ahead. The **Breath** shape is an orb that grows as you breathe in and shrinks as you breathe out.
 - **Arrange timers.** Drag a card (or a row in Compact view) by its body to reorder it; the others slide aside to show where it lands. Drop it on a group tab to move it into that group, still running. The timer menu also has **Move earlier**, **Move later** and **Move to group**.
 - **Chimes.** Sixteen sounds in three styles. Bells: Classic, Soft bell, Crystal, Marimba, Singing bowl, Music box and Wind chimes. Futuristic: Pulse, Hologram, Starship and Quantum. Cyberpunk: Neon, Netrunner, Overdrive, Chrome and Glitch. Pick one (or **Random**) in Settings, per group template, or per timer; the picker plays each as you choose it. All are synthesized from code by `scripts/make-sounds.py` (needs `python-numpy`, `sox` and `ffmpeg`), so you can tweak and rebuild them.
 - **Progress styles.** How the ring looks while a timer runs: Classic (still), or one of eight animated shaders: Electric, Plasma, Flame, Neon, Northern lights, Stardust, Heartbeat and Wave. Pick one (or **Random**) in Settings from a live gallery, per group template, or per timer. Animated styles draw about 30 frames a second, and only while one is running and visible (about 3% CPU for a large dial, against 0.2% for Classic).
-- **Progress shapes.** Instead of a ring, show the time left as a picture: an **Hourglass** pouring sand, a **Moon** waning from full to new, a **Candle** burning down (out with a curl of smoke when done), a **Potion** flask running low, a **Sunset** sinking into a starry night, sixty **Segments** going dark, or a shrinking **Disc** like a kitchen time-timer. They sit beside the ring styles in every picker.
+- **Progress shapes.** Instead of a ring, show the time left as a picture: an **Hourglass** pouring sand, a **Moon** waning from full to new, a **Candle** burning down (out with a curl of smoke when done), a **Potion** flask running low, a **Sunset** sinking into a starry night, sixty **Segments** going dark, a shrinking **Disc** like a kitchen time-timer, or a **Breath** orb to breathe with. They sit beside the ring styles in every picker.
 - **Card looks.** Fill a timer's card (or compact row) with a look: Plain, Glass, Silk, Tide (water that drains as time runs down), Night sky, Synthwave, Blueprint, Topography or Bokeh. Dark looks switch the card to light text, and looks frame the dial. Still looks cost nothing; the moving ones animate only while their timer runs. Set one globally in Settings, per group template, per timer, or **Random**.
 - **Views and sizes.** Mini (a small pill showing the soonest timer, optionally kept above other windows), Compact (a narrow list), Regular (a card grid) and Focus (one big timer). Timers come in small, medium and large.
 - **Frameless window.** Rounded corners and no title bar. The close button appears when you hover the top-right corner, and a drag pill appears along the top edge. Showing in the taskbar is optional.
-- **Accurate and light.** Timers finish exactly on the wall clock, even across suspend, with a desktop notification and a chime that keeps ringing until you dismiss the timer (in the app, or with the notification's **Dismiss** button). Closing the window hands running timers to a tiny background process with a tray icon. Opening Vaemur again brings the window back.
+- **Accurate and light.** Timers finish exactly on the wall clock, even across suspend, with a desktop notification and a chime that keeps ringing until you dismiss the timer (in the app, or with the notification's **Dismiss** button; its **+1 min** and **+5 min** buttons snooze it instead). Closing the window hands running timers to a tiny background process with a tray icon. Opening Vaemur again brings the window back.
 
 ## Compared with KClock
 
-Run `scripts/bench.sh` to compare on your own machine. Both apps get three running timers, and each runs against a throwaway config.
+Run `scripts/bench.sh` to compare on your own machine. Both apps get three running timers, each against a throwaway config and on a private D-Bus session, so a Vaemur or KClock you have open is left alone.
 
-Measured on Arch with Plasma 6.8 (Wayland), Qt 6.12 and KClock 26.08.3, over 30 s:
+Measured for 0.2.0 on Arch with Plasma 6.8 (Wayland), Qt 6.12 and KClock 26.08.3, over 30 s, with the default Classic ring and Plain cards:
 
 | Three running timers | Memory (PSS) | CPU | Context switches |
 |---|---|---|---|
-| **Vaemur, window visible** | **112.5 MiB** | **0.17 %** | **30 /s** |
-| KClock + kclockd, window visible | 180.3 MiB | 1.87 % | 393 /s |
-| **Vaemur, window closed** | **5.8 MiB** | **0.00 %** | **0 /s** |
-| KClock, window closed (kclockd) | 42.4 MiB | 0.07 % | 14 /s |
+| **Vaemur, window visible** | **123.9 MiB** | **0.20 %** | **31 /s** |
+| KClock + kclockd, window visible | 193.6 MiB | 1.90 % | 395 /s |
+| **Vaemur, window closed** | **5.6 MiB** | **0.00 %** | **0 /s** |
+| KClock, window closed (kclockd) | 54.3 MiB | 0.03 % | 6 /s |
+
+Animated progress styles, shapes and card looks are opt-in. While one is running and on screen it costs about 3 % CPU; with the window closed, they cost nothing.
 
 How Vaemur stays light:
 
