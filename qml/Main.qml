@@ -129,6 +129,7 @@ Window {
         function onNewTimer() { sheet.open("TimerEditor.qml", { row: -1 }) }
         function onEditGroup(index) { sheet.open("GroupEditor.qml", { groupIndex: index }) }
         function onNewGroup() { sheet.open("GroupEditor.qml", { groupIndex: -1 }) }
+        function onEditTemplate(index) { sheet.open("TemplateEditor.qml", { groupIndex: index }) }
         function onOpenSettings() { sheet.open("SettingsPage.qml", {}) }
         function onConfirmDeleteGroup(index) { sheet.open("ConfirmDelete.qml", { groupIndex: index }) }
     }

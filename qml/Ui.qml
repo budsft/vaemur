@@ -46,6 +46,7 @@ QtObject {
     signal editTimer(int row)
     signal newTimer()
     signal editGroup(int index)
+    signal editTemplate(int index)
     signal newGroup()
     signal openSettings()
     signal confirmDeleteGroup(int index)

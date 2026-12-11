@@ -24,7 +24,7 @@ Column {
     }
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
-        text: "Press + to add a " + Util.formatDuration(Ui.group.template.duration_ms) + " timer"
+        text: "Press + to add a timer, or N for a " + Util.formatDuration(Ui.group.template.duration_ms) + " one"
         color: Kirigami.Theme.disabledTextColor
         font.pixelSize: 12
     }

@@ -43,6 +43,7 @@ QtObject {
         case "open":
             if (p[1] === "settings") Ui.openSettings()
             else if (p[1] === "timer") Ui.newTimer()
+            else if (p[1] === "template") Ui.editTemplate(App.currentGroup)
             else Ui.editGroup(App.currentGroup)
             delay = 400
             break

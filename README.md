@@ -3,7 +3,7 @@
 A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigami.
 
 - **Timer groups.** Keep timers in groups such as General, Cooking, Study or Work, each with its own icon and color. Add, rename, reorder and delete groups from the chips at the top.
-- **Templates.** Every group has a timer template: name, duration, start animation, repeat, chime, and "start right away". The **+** button adds a timer from it; right-click or hold **+** for a custom one.
+- **Templates.** Every group has a timer template: name, duration, start animation, repeat, chime, and "start right away". The **+** button opens a new timer filled in from it; right-click or hold **+** to edit the template itself. `N` adds a template timer straight away. Right-click a group tab to edit the group (name, icon, color) or its template.
 - **Start animations.** Ten of them: Ripple Bloom, Comet Sweep, Iris, Ember Burst, Liquid Rise, Aurora Sweep, Orbit Converge, Digit Cascade, Breath and Constellation. You can also pick **Random** (never the same one twice in a row) or **None**. Set one globally in Settings, per group in its template, or per timer.
 - **Chimes.** Sixteen sounds in three styles. Bells: Classic, Soft bell, Crystal, Marimba, Singing bowl, Music box and Wind chimes. Futuristic: Pulse, Hologram, Starship and Quantum. Cyberpunk: Neon, Netrunner, Overdrive, Chrome and Glitch. Pick one (or **Random**) in Settings, per group template, or per timer; the picker plays each as you choose it. All are synthesized from code by `scripts/make-sounds.py` (needs `python-numpy`, `sox` and `ffmpeg`), so you can tweak and rebuild them.
 - **Views and sizes.** Mini (a small pill showing the soonest timer, optionally kept above other windows), Compact (a narrow list), Regular (a card grid) and Focus (one big timer). Timers come in small, medium and large.
@@ -36,7 +36,7 @@ How Vaemur stays light:
 
 | Keys | Action |
 |---|---|
-| `N` / `Ctrl+N` | Add a timer from the template / a custom one |
+| `N` / `Ctrl+N` | Add a timer from the template / open the new-timer editor |
 | `Space`, `Enter`, `Delete` | Start or pause, edit, delete the selected timer |
 | `Ctrl+Tab`, `Ctrl+1…9` | Next group, jump to a group |
 | `Ctrl+M` | Cycle views |
