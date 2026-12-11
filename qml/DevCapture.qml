@@ -33,6 +33,7 @@ QtObject {
             console.log("vaemur-capture:", p.slice(1).join(" "), "running", App.runningCount, order.join(" "))
             break
         }
+        case "resize": window.width = +p[1]; window.height = +p[2]; delay = 400; break
         case "size":
             console.log("vaemur-capture: window", window.width, "x", window.height,
                         "content", window.contentItem.width, "x", window.contentItem.height,

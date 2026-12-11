@@ -43,6 +43,45 @@ QtObject {
         { key: "constellation", name: "Constellation", hint: "Stars link into a ring" }
     ]
 
+    // Keep in step with PROGRESS_STYLES in src/model.rs.
+    readonly property var progressStyles: [
+        { key: "classic", name: "Classic", hint: "A clean, still ring" },
+        { key: "electric", name: "Electric", hint: "Lightning crackles along the ring" },
+        { key: "plasma", name: "Plasma", hint: "Molten energy swirls and flows" },
+        { key: "flame", name: "Flame", hint: "The ring burns" },
+        { key: "neon", name: "Neon", hint: "A buzzing tube streaming data" },
+        { key: "aurora", name: "Northern lights", hint: "Curtains of light drift up" },
+        { key: "stardust", name: "Stardust", hint: "A river of twinkling stars" },
+        { key: "heartbeat", name: "Heartbeat", hint: "A pulse runs with every beat" },
+        { key: "wave", name: "Wave", hint: "Liquid, rolling with waves" }
+    ]
+
+    function progressName(key) {
+        if (key === "random") return "Random"
+        if (key === "inherit") return "Default"
+        for (const s of progressStyles) if (s.key === key) return s.name
+        return key
+    }
+
+    /// The style a timer shows: its own choice, else its group template's,
+    /// else the global one. Random picks an animated style from `seed`, so a
+    /// timer keeps one look per start.
+    function resolveProgress(own, template, global, seed) {
+        let k = own && own !== "inherit" ? own : (template && template !== "inherit" ? template : global)
+        if (k === "random") {
+            const n = progressStyles.length - 1
+            return progressStyles[1 + ((Math.abs(Math.floor(seed)) % n) + n) % n].key
+        }
+        return progressStyles.some(s => s.key === k) ? k : "classic"
+    }
+
+    /// The accent turned a little around the color wheel, for two-tone effects.
+    function shiftHue(c, turn) {
+        if (c.hslHue < 0)
+            return c
+        return Qt.hsla((c.hslHue + turn + 1) % 1, c.hslSaturation, Math.min(0.75, c.hslLightness + 0.06), c.a)
+    }
+
     // Keep in step with CHIMES in src/model.rs.
     readonly property var chimes: [
         { key: "classic", name: "Classic", category: "Bells" },

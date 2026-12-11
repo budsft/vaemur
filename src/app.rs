@@ -144,6 +144,12 @@ pub mod qobject {
         /// Sets the template's chime: a name, "random" or "inherit".
         #[qinvokable]
         fn set_template_chime(self: Pin<&mut App>, group: i32, chime: &QString);
+        /// Sets the template's progress style: a style, "random" or "inherit".
+        #[qinvokable]
+        fn set_template_progress(self: Pin<&mut App>, group: i32, style: &QString);
+        /// Sets a timer's progress style: a style, "random" or "inherit".
+        #[qinvokable]
+        fn set_timer_progress(self: Pin<&mut App>, group: i32, row: i32, style: &QString);
         /// Sets a timer's chime: a name, "random" or "inherit".
         #[qinvokable]
         fn set_timer_chime(self: Pin<&mut App>, group: i32, row: i32, chime: &QString);
@@ -229,6 +235,7 @@ const ROLE_REPEAT: i32 = 0x0108;
 const ROLE_ANIMATION: i32 = 0x0109;
 const ROLE_SOUND: i32 = 0x010A;
 const ROLE_FINISHED_AT: i32 = 0x010B;
+const ROLE_PROGRESS: i32 = 0x010C;
 
 pub struct AppRust {
     current_group: i32,
@@ -342,6 +349,7 @@ impl qobject::App {
             ROLE_ANIMATION => QVariant::from(&qs(t.animation.name())),
             ROLE_SOUND => QVariant::from(&t.sound),
             ROLE_FINISHED_AT => QVariant::from(&(finished_at as f64)),
+            ROLE_PROGRESS => QVariant::from(&qs(&t.progress)),
             _ => QVariant::default(),
         }
     }
@@ -361,6 +369,7 @@ impl qobject::App {
             (ROLE_ANIMATION, "animation"),
             (ROLE_SOUND, "sound"),
             (ROLE_FINISHED_AT, "finishedAt"),
+            (ROLE_PROGRESS, "progressStyle"),
         ] {
             roles.insert(role, QByteArray::from(name));
         }
@@ -437,6 +446,8 @@ impl qobject::App {
                     "id": t.id,
                     "startSerial": t.start_serial,
                     "animKind": t.last_anim.map(|k| k.name()).unwrap_or(""),
+                    "progress": t.progress,
+                    "templateProgress": g.template.progress,
                 })
             }
             None => serde_json::Value::Null,
@@ -616,6 +627,27 @@ impl qobject::App {
         }
         self.as_mut().refresh(false);
         self.persist();
+    }
+
+    pub fn set_template_progress(mut self: Pin<&mut Self>, group: i32, style: &QString) {
+        let style = style.to_string();
+        if !crate::model::valid_progress(&style, true) {
+            return;
+        }
+        {
+            let mut rust = self.as_mut().rust_mut();
+            let Some(g) = rust.state.groups.get_mut(idx(group)) else {
+                return;
+            };
+            g.template.progress = style;
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    pub fn set_timer_progress(self: Pin<&mut Self>, group: i32, row: i32, style: &QString) {
+        let style = style.to_string();
+        self.timer_action(group, row, |s, g, t, _| s.set_timer_progress(g, t, &style));
     }
 
     pub fn set_timer_chime(self: Pin<&mut Self>, group: i32, row: i32, chime: &QString) {
@@ -866,6 +898,7 @@ impl qobject::App {
                 "smooth_ring" => s.smooth_ring = truthy,
                 "sound" => s.sound = truthy,
                 "chime" if crate::model::valid_chime(&value, false) => s.chime = value,
+                "progress" if crate::model::valid_progress(&value, false) => s.progress = value,
                 "notify" => s.notify = truthy,
                 "reduce_motion" => s.reduce_motion = truthy,
                 _ => {
@@ -903,6 +936,7 @@ impl qobject::App {
                 "repeat": t.repeat,
                 "sound": t.sound,
                 "chime": t.chime,
+                "progress": t.progress,
                 "state": t.state.code(),
             })
             .to_string()),

@@ -24,8 +24,10 @@ ColumnLayout {
             r = App.addCustomTimer(g, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked, start)
         else
             App.editTimer(g, row, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked)
-        if (r >= 0)
+        if (r >= 0) {
             App.setTimerChime(g, r, chime.value)
+            App.setTimerProgress(g, r, progressStyle.value)
+        }
         page.done()
     }
 
@@ -58,6 +60,13 @@ ColumnLayout {
             Layout.fillWidth: true
             value: page.existing ? page.existing.animation : "inherit"
             inheritsFrom: page.tpl.animation !== "inherit" ? page.tpl.animation : Ui.settings.animation
+        }
+        ProgressPicker {
+            id: progressStyle
+            Kirigami.FormData.label: "Progress style:"
+            Layout.fillWidth: true
+            value: page.existing ? page.existing.progress : (page.tpl.progress || "inherit")
+            inheritsFrom: page.tpl.progress && page.tpl.progress !== "inherit" ? page.tpl.progress : Ui.settings.progress
         }
         QQC2.Switch {
             id: repeat
