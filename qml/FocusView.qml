@@ -59,6 +59,7 @@ Item {
                     sound: slot.model.sound
                     progressStyle: slot.model.progressStyle
                     cardLook: slot.model.cardLook
+                    spanMs: slot.model.spanMs
                     total: view.count
                 }
             }

@@ -243,6 +243,7 @@ const ROLE_SOUND: i32 = 0x010A;
 const ROLE_FINISHED_AT: i32 = 0x010B;
 const ROLE_PROGRESS: i32 = 0x010C;
 const ROLE_CARD: i32 = 0x010D;
+const ROLE_SPAN: i32 = 0x010E;
 
 pub struct AppRust {
     current_group: i32,
@@ -358,6 +359,7 @@ impl qobject::App {
             ROLE_FINISHED_AT => QVariant::from(&(finished_at as f64)),
             ROLE_PROGRESS => QVariant::from(&qs(&t.progress)),
             ROLE_CARD => QVariant::from(&qs(&t.card)),
+            ROLE_SPAN => QVariant::from(&(t.span() as f64)),
             _ => QVariant::default(),
         }
     }
@@ -379,6 +381,7 @@ impl qobject::App {
             (ROLE_FINISHED_AT, "finishedAt"),
             (ROLE_PROGRESS, "progressStyle"),
             (ROLE_CARD, "cardLook"),
+            (ROLE_SPAN, "spanMs"),
         ] {
             roles.insert(role, QByteArray::from(name));
         }
@@ -452,6 +455,7 @@ impl qobject::App {
                     "endMs": end,
                     "remainingMs": t.remaining_at(now),
                     "durationMs": t.duration_ms,
+                    "spanMs": t.span(),
                     "id": t.id,
                     "startSerial": t.start_serial,
                     "animKind": t.last_anim.map(|k| k.name()).unwrap_or(""),

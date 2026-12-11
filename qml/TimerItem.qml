@@ -22,6 +22,8 @@ Item {
     required property bool sound
     required property string progressStyle
     required property string cardLook
+    /// The current run's length: the duration plus any time added.
+    required property double spanMs
 
     property Dial dialItem: null
     /// Set while the timer is being dragged to a new place (TimerDrag).
@@ -37,7 +39,7 @@ Item {
     readonly property bool paused: timerState === 2
     readonly property bool finished: timerState === 3
     readonly property double leftMs: running ? Math.max(0, endMs - Clock.now) : (finished ? 0 : remainingMs)
-    readonly property real fraction: idle ? 1 : (durationMs > 0 ? Math.min(1, leftMs / durationMs) : 0)
+    readonly property real fraction: idle ? 1 : (spanMs > 0 ? Math.min(1, leftMs / spanMs) : 0)
     readonly property string timeText: finished
         ? "+" + Util.formatSeconds((Clock.now - finishedAt) / 1000)
         : Util.formatMs(leftMs)
