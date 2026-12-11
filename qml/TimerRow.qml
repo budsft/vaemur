@@ -52,8 +52,8 @@ TimerItem {
         readonly property bool aloft: row.dragging || row.lifted
         color: Qt.tint(Kirigami.Theme.backgroundColor,
                        Qt.alpha(Kirigami.Theme.textColor, row.hovered && !aloft ? 0.06 : 0.035))
-        border.width: row.finished || aloft ? 1.5 : 0
-        border.color: Ui.accent
+        Kirigami.Theme.inherit: !row.darkCard
+        Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
         transform: Scale {
             origin.x: row.grabOffset.x
             origin.y: row.grabOffset.y
@@ -65,6 +65,20 @@ TimerItem {
         Drag.active: row.dragging
         Drag.keys: ["vaemur-timer"]
         Drag.hotSpot: row.grabOffset
+
+        Loader {
+            anchors.fill: parent
+            active: row.shownCard !== "plain"
+            sourceComponent: CardFx {
+                look: row.shownCard
+                radius: bg.radius
+                level: row.fraction
+                live: row.running && Ui.motion > 0
+                dialX: dial.x + dial.width / 2
+                dialY: dial.y + dial.height / 2
+                dialR: dial.width / 2
+            }
+        }
 
         TapHandler {
             acceptedButtons: Qt.RightButton
@@ -157,6 +171,14 @@ TimerItem {
                 tip: "More"
                 onClicked: menuComponent.createObject(Ui.dragLayer || row, { timer: row }).popup()
             }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: bg.radius
+            color: row.hovered && row.shownCard !== "plain" && !bg.aloft ? Qt.alpha("white", 0.05) : "transparent"
+            border.width: row.finished || bg.aloft ? 1.5 : (row.shownCard !== "plain" ? 1 : 0)
+            border.color: row.finished || bg.aloft ? Ui.accent : Qt.alpha(Kirigami.Theme.textColor, 0.1)
         }
     }
 

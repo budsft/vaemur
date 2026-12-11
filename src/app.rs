@@ -147,6 +147,12 @@ pub mod qobject {
         /// Sets the template's progress style: a style, "random" or "inherit".
         #[qinvokable]
         fn set_template_progress(self: Pin<&mut App>, group: i32, style: &QString);
+        /// Sets the template's card look: a look, "random" or "inherit".
+        #[qinvokable]
+        fn set_template_card(self: Pin<&mut App>, group: i32, look: &QString);
+        /// Sets a timer's card look: a look, "random" or "inherit".
+        #[qinvokable]
+        fn set_timer_card(self: Pin<&mut App>, group: i32, row: i32, look: &QString);
         /// Sets a timer's progress style: a style, "random" or "inherit".
         #[qinvokable]
         fn set_timer_progress(self: Pin<&mut App>, group: i32, row: i32, style: &QString);
@@ -236,6 +242,7 @@ const ROLE_ANIMATION: i32 = 0x0109;
 const ROLE_SOUND: i32 = 0x010A;
 const ROLE_FINISHED_AT: i32 = 0x010B;
 const ROLE_PROGRESS: i32 = 0x010C;
+const ROLE_CARD: i32 = 0x010D;
 
 pub struct AppRust {
     current_group: i32,
@@ -350,6 +357,7 @@ impl qobject::App {
             ROLE_SOUND => QVariant::from(&t.sound),
             ROLE_FINISHED_AT => QVariant::from(&(finished_at as f64)),
             ROLE_PROGRESS => QVariant::from(&qs(&t.progress)),
+            ROLE_CARD => QVariant::from(&qs(&t.card)),
             _ => QVariant::default(),
         }
     }
@@ -370,6 +378,7 @@ impl qobject::App {
             (ROLE_SOUND, "sound"),
             (ROLE_FINISHED_AT, "finishedAt"),
             (ROLE_PROGRESS, "progressStyle"),
+            (ROLE_CARD, "cardLook"),
         ] {
             roles.insert(role, QByteArray::from(name));
         }
@@ -645,6 +654,27 @@ impl qobject::App {
         self.persist();
     }
 
+    pub fn set_template_card(mut self: Pin<&mut Self>, group: i32, look: &QString) {
+        let look = look.to_string();
+        if !crate::model::valid_card(&look, true) {
+            return;
+        }
+        {
+            let mut rust = self.as_mut().rust_mut();
+            let Some(g) = rust.state.groups.get_mut(idx(group)) else {
+                return;
+            };
+            g.template.card = look;
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    pub fn set_timer_card(self: Pin<&mut Self>, group: i32, row: i32, look: &QString) {
+        let look = look.to_string();
+        self.timer_action(group, row, |s, g, t, _| s.set_timer_card(g, t, &look));
+    }
+
     pub fn set_timer_progress(self: Pin<&mut Self>, group: i32, row: i32, style: &QString) {
         let style = style.to_string();
         self.timer_action(group, row, |s, g, t, _| s.set_timer_progress(g, t, &style));
@@ -899,6 +929,7 @@ impl qobject::App {
                 "sound" => s.sound = truthy,
                 "chime" if crate::model::valid_chime(&value, false) => s.chime = value,
                 "progress" if crate::model::valid_progress(&value, false) => s.progress = value,
+                "card_look" if crate::model::valid_card(&value, false) => s.card = value,
                 "notify" => s.notify = truthy,
                 "reduce_motion" => s.reduce_motion = truthy,
                 _ => {
@@ -937,6 +968,7 @@ impl qobject::App {
                 "sound": t.sound,
                 "chime": t.chime,
                 "progress": t.progress,
+                "card": t.card,
                 "state": t.state.code(),
             })
             .to_string()),

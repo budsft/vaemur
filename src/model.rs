@@ -50,6 +50,25 @@ pub fn valid_progress(choice: &str, allow_inherit: bool) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// Card looks
+// ---------------------------------------------------------------------------
+
+/// What a timer's card (or compact row) is filled with. "plain" is the
+/// flat card; the rest are shaders (qml/CardFx.qml). A look choice is one of
+/// these, "random", or (for templates and timers) "inherit".
+pub const CARD_LOOKS: [&str; 9] = [
+    "plain", "glass", "silk", "tide", "nightsky", "synthwave", "blueprint", "topo", "bokeh",
+];
+
+fn default_card() -> String {
+    "plain".into()
+}
+
+pub fn valid_card(choice: &str, allow_inherit: bool) -> bool {
+    choice == "random" || (allow_inherit && choice == "inherit") || CARD_LOOKS.contains(&choice)
+}
+
+// ---------------------------------------------------------------------------
 // Animations
 // ---------------------------------------------------------------------------
 
@@ -187,6 +206,9 @@ pub struct Timer {
     /// A progress style, "random" or "inherit" (the group template's).
     #[serde(default = "inherit")]
     pub progress: String,
+    /// A card look, "random" or "inherit" (the group template's).
+    #[serde(default = "inherit")]
+    pub card: String,
     #[serde(flatten)]
     pub state: TimerState,
     /// The chime a finished timer rings with (Random already picked).
@@ -229,6 +251,8 @@ pub struct Template {
     pub chime: String,
     /// A progress style, "random" or "inherit" (the global setting).
     pub progress: String,
+    /// A card look, "random" or "inherit" (the global setting).
+    pub card: String,
     pub auto_start: bool,
 }
 
@@ -242,6 +266,7 @@ impl Default for Template {
             sound: true,
             chime: inherit(),
             progress: inherit(),
+            card: inherit(),
             auto_start: false,
         }
     }
@@ -277,6 +302,10 @@ pub struct Settings {
     pub chime: String,
     /// A progress style or "random".
     pub progress: String,
+    /// A card look or "random". Named `card_look` because `card_size` is
+    /// taken by the size setting.
+    #[serde(rename = "card_look")]
+    pub card: String,
     pub notify: bool,
     pub reduce_motion: bool,
     /// Remembered window size for each view mode.
@@ -296,6 +325,7 @@ impl Default for Settings {
             sound: true,
             chime: default_chime(),
             progress: default_progress(),
+            card: default_card(),
             notify: true,
             reduce_motion: false,
             sizes: Default::default(),
@@ -429,6 +459,9 @@ impl State {
         if !valid_progress(&self.settings.progress, false) {
             self.settings.progress = default_progress();
         }
+        if !valid_card(&self.settings.card, false) {
+            self.settings.card = default_card();
+        }
         for g in &mut self.groups {
             g.template.duration_ms = clamp_duration(g.template.duration_ms);
             if !valid_chime(&g.template.chime, true) {
@@ -437,6 +470,9 @@ impl State {
             if !valid_progress(&g.template.progress, true) {
                 g.template.progress = inherit();
             }
+            if !valid_card(&g.template.card, true) {
+                g.template.card = inherit();
+            }
             for t in &mut g.timers {
                 t.duration_ms = clamp_duration(t.duration_ms);
                 if !valid_chime(&t.chime, true) {
@@ -444,6 +480,9 @@ impl State {
                 }
                 if !valid_progress(&t.progress, true) {
                     t.progress = inherit();
+                }
+                if !valid_card(&t.card, true) {
+                    t.card = inherit();
                 }
                 if !t.ring.is_empty() && !CHIMES.contains(&t.ring.as_str()) {
                     t.ring = default_chime();
@@ -516,6 +555,7 @@ impl State {
         let idx = self.add_timer(g, &label, tpl.duration_ms, tpl.animation, tpl.repeat, tpl.sound)?;
         self.groups[g].timers[idx].chime = tpl.chime;
         self.groups[g].timers[idx].progress = tpl.progress;
+        self.groups[g].timers[idx].card = tpl.card;
         if tpl.auto_start {
             self.start(g, idx, now);
         }
@@ -545,6 +585,7 @@ impl State {
             sound,
             chime: inherit(),
             progress: inherit(),
+            card: inherit(),
             state: TimerState::Idle,
             ring: String::new(),
             quiet: false,
@@ -627,6 +668,17 @@ impl State {
         match self.timer_mut(g, t) {
             Some(timer) if valid_progress(style, true) => {
                 timer.progress = style.to_owned();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Sets a timer's card look (a look, "random" or "inherit").
+    pub fn set_timer_card(&mut self, g: usize, t: usize, look: &str) -> bool {
+        match self.timer_mut(g, t) {
+            Some(timer) if valid_card(look, true) => {
+                timer.card = look.to_owned();
                 true
             }
             _ => false,
@@ -1177,5 +1229,20 @@ mod tests {
         s.normalize();
         assert_eq!(s.settings.progress, "classic");
         assert_eq!(s.groups[0].template.progress, "inherit");
+    }
+
+    #[test]
+    fn card_looks_are_validated() {
+        let mut s = state();
+        s.groups[0].template.card = "tide".into();
+        let a = s.add_from_template(0, 0).unwrap();
+        assert_eq!(s.groups[0].timers[a].card, "tide", "copied from the template");
+        assert!(s.set_timer_card(0, a, "synthwave"));
+        assert!(!s.set_timer_card(0, a, "nope"));
+        s.settings.card = "bogus".into();
+        s.normalize();
+        assert_eq!(s.settings.card, "plain");
+        let json = serde_json::to_string(&s.settings).unwrap();
+        assert!(json.contains("\"card_look\":\"plain\""), "{json}");
     }
 }

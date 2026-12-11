@@ -58,20 +58,24 @@ fn main() {
     std::fs::create_dir_all(&shader_out).unwrap();
     let mut resources = QResource::new();
     println!("cargo::rerun-if-changed=shaders");
-    // Progress styles are bodies that share shaders/progress/prelude.glsl:
-    // glue each to it, as shaders/progress-<style>.frag.
-    let prelude_path = Path::new("shaders/progress/prelude.glsl");
-    println!("cargo::rerun-if-changed={}", prelude_path.display());
-    println!("cargo::rerun-if-changed=shaders/progress");
-    let prelude = std::fs::read_to_string(prelude_path).expect("shaders/progress/prelude.glsl");
+    // Progress styles and card looks are bodies sharing their folder's
+    // prelude.glsl: glue each to it, as shaders/<folder>-<name>.frag.
     let mut sources = sorted_files("shaders", "frag");
-    for body in sorted_files("shaders/progress", "frag") {
-        println!("cargo::rerun-if-changed={}", body.display());
-        let name = format!("progress-{}", body.file_name().unwrap().to_string_lossy());
-        let glued = shader_out.join(&name);
-        let text = std::fs::read_to_string(&body).unwrap();
-        std::fs::write(&glued, format!("{prelude}\n#line 1\n{text}")).unwrap();
-        sources.push(glued);
+    for family in ["progress", "card"] {
+        let dir = format!("shaders/{family}");
+        let prelude_path = Path::new(&dir).join("prelude.glsl");
+        println!("cargo::rerun-if-changed={}", prelude_path.display());
+        println!("cargo::rerun-if-changed={dir}");
+        let prelude = std::fs::read_to_string(&prelude_path)
+            .unwrap_or_else(|e| panic!("{}: {e}", prelude_path.display()));
+        for body in sorted_files(&dir, "frag") {
+            println!("cargo::rerun-if-changed={}", body.display());
+            let name = format!("{family}-{}", body.file_name().unwrap().to_string_lossy());
+            let glued = shader_out.join(&name);
+            let text = std::fs::read_to_string(&body).unwrap();
+            std::fs::write(&glued, format!("{prelude}\n#line 1\n{text}")).unwrap();
+            sources.push(glued);
+        }
     }
     for src in sources {
         println!("cargo::rerun-if-changed={}", src.display());

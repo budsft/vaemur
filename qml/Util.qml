@@ -56,6 +56,43 @@ QtObject {
         { key: "wave", name: "Wave", hint: "Liquid, rolling with waves" }
     ]
 
+    // Keep in step with CARD_LOOKS in src/model.rs. Dark looks switch the
+    // card to light text; moving ones animate while their timer runs.
+    readonly property var cardLooks: [
+        { key: "plain", name: "Plain", hint: "The clean, flat card" },
+        { key: "glass", name: "Glass", hint: "Frosted glass catching the light" },
+        { key: "silk", name: "Silk", hint: "Soft folds of the accent's hues", moves: true },
+        { key: "tide", name: "Tide", hint: "Water that drains as time runs down", moves: true },
+        { key: "nightsky", name: "Night sky", hint: "Stars, a nebula, the odd shooting star", dark: true, moves: true },
+        { key: "synthwave", name: "Synthwave", hint: "A neon grid under a striped sun", dark: true, moves: true },
+        { key: "blueprint", name: "Blueprint", hint: "A technical drawing in white ink", dark: true, moves: true },
+        { key: "topo", name: "Topography", hint: "Contour lines of an imagined land" },
+        { key: "bokeh", name: "Bokeh", hint: "Soft out-of-focus lights", moves: true }
+    ]
+
+    function cardLook(key) {
+        for (const c of cardLooks) if (c.key === key) return c
+        return cardLooks[0]
+    }
+    function cardName(key) {
+        if (key === "random") return "Random"
+        if (key === "inherit") return "Default"
+        return cardLook(key).name
+    }
+    function cardIsDark(key) { return !!cardLook(key).dark }
+    function cardMoves(key) { return !!cardLook(key).moves }
+
+    /// The look a timer's card shows: its own choice, else its group
+    /// template's, else the global one. Random picks a look from `seed`.
+    function resolveCard(own, template, global, seed) {
+        let k = own && own !== "inherit" ? own : (template && template !== "inherit" ? template : global)
+        if (k === "random") {
+            const n = cardLooks.length - 1
+            return cardLooks[1 + ((Math.abs(Math.floor(seed)) % n) + n) % n].key
+        }
+        return cardLooks.some(c => c.key === k) ? k : "plain"
+    }
+
     function progressName(key) {
         if (key === "random") return "Random"
         if (key === "inherit") return "Default"

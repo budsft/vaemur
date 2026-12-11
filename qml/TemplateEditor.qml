@@ -21,6 +21,7 @@ ColumnLayout {
                         repeat.checked, sound.checked, auto.checked)
         App.setTemplateChime(page.groupIndex, chime.value)
         App.setTemplateProgress(page.groupIndex, progressStyle.value)
+        App.setTemplateCard(page.groupIndex, cardLook.value)
         if (addTimer) {
             App.currentGroup = page.groupIndex
             App.addTimer(page.groupIndex)
@@ -72,6 +73,12 @@ ColumnLayout {
             Kirigami.FormData.label: "Progress style:"
             Layout.fillWidth: true
             value: page.tpl.progress || "inherit"
+        }
+        CardPicker {
+            id: cardLook
+            Kirigami.FormData.label: "Card look:"
+            Layout.fillWidth: true
+            value: page.tpl.card || "inherit"
         }
         QQC2.Switch {
             id: auto

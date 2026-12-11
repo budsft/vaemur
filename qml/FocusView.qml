@@ -58,6 +58,7 @@ Item {
                     animation: slot.model.animation
                     sound: slot.model.sound
                     progressStyle: slot.model.progressStyle
+                    cardLook: slot.model.cardLook
                     total: view.count
                 }
             }
