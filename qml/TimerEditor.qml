@@ -95,12 +95,17 @@ EditorShell {
         AccentPicker {
             id: colorPick
             Kirigami.FormData.label: "Color:"
-            // Group, No color and five colors, then the other five.
-            Layout.preferredWidth: 340
+            // Group, No color and six colors, then the other four.
+            Layout.preferredWidth: 348
             allowInherit: true
             allowNone: true
             inheritColor: Ui.group.accent
             value: page.existing ? page.existing.color : "inherit"
+            Layout.topMargin: 6
+        }
+        // The color stands apart from the styles below it.
+        Kirigami.Separator {
+            Kirigami.FormData.isSection: true
         }
         AnimationPicker {
             id: anim

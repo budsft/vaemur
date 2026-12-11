@@ -15,6 +15,8 @@ Flow {
     property bool allowInherit: false
     property color inheritColor: Ui.accent
     spacing: 8
+    // Room for the selection ring, which reaches 3 px past a swatch.
+    padding: 4
 
     readonly property var choices: (allowInherit ? ["inherit"] : []).concat(allowNone ? ["none"] : [], Util.accents)
 
