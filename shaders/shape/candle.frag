@@ -15,7 +15,7 @@ void main() {
     float lit = step(0.004, lv) * (1.0 - done);
     float flick = 0.9 + 0.1 * sin(time * 9.0) * energy + 0.08 * (noise(vec2(time * 4.0, 1.0)) - 0.5) * energy;
     vec2 fc = vec2(0.0, top - 0.2);
-    col = over(col, glowc(mix(vec3(1.0, 0.75, 0.4), color.rgb, 0.35), exp(-length(p - fc) * 2.6) * 0.45 * lit * flick));
+    col = over(col, glowc(mix(vec3(1.0, 0.75, 0.4), color.rgb, 0.35), exp(-length(p - fc) * 2.6) * 0.45 * lit * flick * roundFade()));
 
     // Body with soft side shading, a melted rim, and drips.
     float body = roundedBox(p - vec2(0.0, (top + base) * 0.5), vec2(hw, (base - top) * 0.5), 0.035);
@@ -57,5 +57,5 @@ void main() {
         float smoke = fill(abs(p.x - x) - 0.012) * step(y, 0.0) * step(-0.55, y) * (1.0 + y / 0.55);
         col = over(col, paint(ink.rgb, smoke * 0.3));
     }
-    fragColor = col * qt_Opacity;
+    fragColor = col * qt_Opacity * boxFade();
 }

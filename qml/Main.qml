@@ -151,6 +151,12 @@ Window {
         function onNextDueMsChanged() { Native.armDue(App.nextDueMs) }
         function onRunningCountChanged() { quitCheck.restart() }
         function onRingingCountChanged() { quitCheck.restart() }
+        // A routine moved on: one soft cue (cut short by the next one).
+        function onRoutineStep(timerId, label, step, cue, chime) {
+            if (cue)
+                Native.previewChime(chime)
+            Clock.refresh()
+        }
         function onTimerFinished(timerId, group, label, sound, chime, repeating) {
             const name = label || "Timer"
             if (Ui.settings.notify)

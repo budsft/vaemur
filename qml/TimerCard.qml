@@ -137,6 +137,10 @@ TimerItem {
             finished: card.finished
             timeText: card.timeText
             subtitle: card.subtitle
+            subtitleStrong: card.subtitleStrong
+            breathMode: card.breathMode
+            endMs: card.endMs
+            spanMs: card.spanMs
             progressStyle: card.shownProgress
 
             TapHandler { onTapped: card.primary() }

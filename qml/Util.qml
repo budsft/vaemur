@@ -62,7 +62,8 @@ QtObject {
         { key: "potion", name: "Potion", hint: "A flask of glowing liquid running low", shape: true, below: true },
         { key: "sunset", name: "Sunset", hint: "The sun crosses the sky into night", shape: true, below: true },
         { key: "segments", name: "Segments", hint: "Sixty lights going dark one by one", shape: true },
-        { key: "disc", name: "Disc", hint: "A shrinking wedge, like a kitchen time-timer", shape: true, below: true }
+        { key: "disc", name: "Disc", hint: "A shrinking wedge, like a kitchen time-timer", shape: true, below: true },
+        { key: "breath", name: "Breath", hint: "An orb to breathe with: it grows as you breathe in", shape: true, below: true }
     ]
 
     function progressInfo(key) {
@@ -71,6 +72,52 @@ QtObject {
     }
     function progressIsShape(key) { return !!progressInfo(key).shape }
     function progressTextBelow(key) { return !!progressInfo(key).below }
+
+    // Routines to start from: [label, seconds] steps, rounds (0 = until
+    // stopped).
+    readonly property var routinePresets: [
+        { name: "Pomodoro", hint: "Four focus sessions with short breaks, then a long one", rounds: 1,
+          steps: [["Focus", 1500], ["Short break", 300], ["Focus", 1500], ["Short break", 300],
+                  ["Focus", 1500], ["Short break", 300], ["Focus", 1500], ["Long break", 900]] },
+        { name: "Box breathing", hint: "In, hold, out, hold: four counts each", rounds: 6,
+          steps: [["Inhale", 4], ["Hold", 4], ["Exhale", 4], ["Hold", 4]] },
+        { name: "4-7-8 breathing", hint: "A calming breath before sleep", rounds: 4,
+          steps: [["Inhale", 4], ["Hold", 7], ["Exhale", 8]] },
+        { name: "Calm breathing", hint: "Slow, even breaths", rounds: 10,
+          steps: [["Inhale", 5], ["Exhale", 5]] },
+        { name: "Meditation", hint: "A bell to settle in, and one to come back", rounds: 1,
+          steps: [["Settle", 60], ["Meditate", 600], ["Return", 60]] },
+        { name: "Stretching", hint: "Hold each stretch, rest between", rounds: 8,
+          steps: [["Stretch", 30], ["Rest", 10]] },
+        { name: "HIIT", hint: "Hard work, short rest", rounds: 8,
+          steps: [["Work", 40], ["Rest", 20]] },
+        { name: "Eye breaks (20-20-20)", hint: "Every 20 minutes, look far away for 20 seconds", rounds: 0,
+          steps: [["Screen time", 1200], ["Look far away", 20]] }
+    ]
+
+    /// "90", "1:30", "1m30s", "25m", "1h 5m", "0:00:45" -> ms; -1 if unreadable.
+    /// A bare number is seconds.
+    function parseDuration(text) {
+        const t = String(text).trim().toLowerCase()
+        if (!t.length)
+            return -1
+        let m = t.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/)
+        if (m)
+            return m[3] !== undefined ? ((+m[1] * 60 + +m[2]) * 60 + +m[3]) * 1000 : (+m[1] * 60 + +m[2]) * 1000
+        if (/^\d+(\.\d+)?$/.test(t))
+            return Math.round(+t * 1000)
+        m = t.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:in(?:utes?|s)?)?)?\s*(?:(\d+(?:\.\d+)?)\s*s(?:ec(?:onds?|s)?)?)?$/)
+        if (m && (m[1] || m[2] || m[3]))
+            return Math.round(((+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0))) * 1000)
+        return -1
+    }
+
+    /// 4000 -> "0:04", 1500000 -> "25:00", 3900000 -> "1:05:00".
+    function formatShort(ms) {
+        const s = Math.max(0, Math.round(ms / 1000))
+        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60
+        return h > 0 ? h + ":" + pad(m) + ":" + pad(sec) : m + ":" + pad(sec)
+    }
 
     // Keep in step with CARD_LOOKS in src/model.rs. Dark looks switch the
     // card to light text; moving ones animate while their timer runs.

@@ -13,6 +13,27 @@ Item {
     property bool finished: false
     property string timeText: "0:00"
     property string subtitle: ""
+    /// The subtitle is a routine's step ("Inhale"): show it in the accent.
+    property bool subtitleStrong: false
+    /// For the Breath shape (see TimerItem.breathMode), with the countdown's
+    /// end and length so the orb can move every frame, not every second.
+    property string breathMode: "free"
+    property double endMs: 0
+    property double spanMs: 0
+    readonly property bool breathing: progressStyle === "breath"
+    readonly property real liveFraction: breathing && running && spanMs > 0
+        ? (FrameClock.time, Math.max(0, Math.min(1, (endMs - Date.now()) / spanMs)))
+        : shownFraction
+    readonly property real breathLevel: {
+        const ease = x => 0.5 - 0.5 * Math.cos(Math.PI * x)
+        switch (breathMode) {
+        case "in": return ease(1 - liveFraction)
+        case "out": return ease(liveFraction)
+        case "high": return 1
+        case "low": return 0
+        default: return liveFraction
+        }
+    }
     property real thickness: Math.max(3, Math.round(width * 0.046))
     property real textScale: 1
     property bool showText: true
@@ -106,7 +127,8 @@ Item {
                 sourceComponent: ShapeFx {
                     shape: dial.progressStyle
                     color: dial.accent
-                    level: dial.finished ? 0 : dial.shownFraction
+                    level: dial.finished ? 0 : (dial.breathing ? dial.breathLevel : dial.shownFraction)
+                    guidedBreath: dial.breathing && dial.breathMode !== "free"
                     finished: dial.finished
                     live: dial.running && Ui.motion > 0
                 }
@@ -158,9 +180,9 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: text.length > 0 && dial.width > 90
             text: dial.subtitle
-            color: dial.finished ? dial.accent : Kirigami.Theme.disabledTextColor
-            font.pixelSize: Math.max(9, dial.width * (dial.textBelow ? 0.062 : 0.075) * dial.textScale)
-            font.weight: dial.finished ? Font.DemiBold : Font.Normal
+            color: dial.finished || dial.subtitleStrong ? dial.accent : Kirigami.Theme.disabledTextColor
+            font.pixelSize: Math.max(9, dial.width * (dial.textBelow ? 0.062 : 0.075) * (dial.subtitleStrong ? 1.25 : 1) * dial.textScale)
+            font.weight: dial.finished || dial.subtitleStrong ? Font.DemiBold : Font.Normal
         }
     }
 

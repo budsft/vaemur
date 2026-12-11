@@ -25,7 +25,7 @@ pub mod ffi {
 
     extern "Rust" {
         /// Finishes due timers and saves; one
-        /// "summary\tbody\tsound\tnotify\tdismissId\tchime" line per finished
+        /// "summary\tbody\tsound\tnotify\tdismissId\tchime\tstep" line per finished
         /// timer.
         fn bg_process_due() -> Vec<String>;
         /// Earliest end time of a running timer (ms since epoch), or 0.

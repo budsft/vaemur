@@ -22,6 +22,7 @@ ColumnLayout {
         App.setTemplateChime(page.groupIndex, chime.value)
         App.setTemplateProgress(page.groupIndex, progressStyle.value)
         App.setTemplateCard(page.groupIndex, cardLook.value)
+        App.setTemplateRoutine(page.groupIndex, routineSwitch.checked ? routineLoader.item.json() : "")
         if (addTimer) {
             App.currentGroup = page.groupIndex
             App.addTimer(page.groupIndex)
@@ -56,10 +57,29 @@ ColumnLayout {
             text: page.tpl.label
             Component.onCompleted: forceActiveFocus()
         }
+        QQC2.Switch {
+            id: routineSwitch
+            Kirigami.FormData.label: "Routine:"
+            text: "New timers play steps in sequence"
+            checked: !!page.tpl.routine
+        }
         DurationPicker {
             id: duration
+            visible: !routineSwitch.checked
             Kirigami.FormData.label: "Duration:"
             initialMs: page.tpl.duration_ms
+        }
+        Loader {
+            id: routineLoader
+            Kirigami.FormData.label: "Steps:"
+            Layout.fillWidth: true
+            Layout.preferredWidth: 360
+            active: routineSwitch.checked
+            visible: active
+            sourceComponent: RoutineEditor {
+                initial: page.tpl.routine
+                onPresetPicked: name => { if (!label.text.trim().length) label.text = name }
+            }
         }
         AnimationPicker {
             id: anim

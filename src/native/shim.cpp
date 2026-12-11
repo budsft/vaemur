@@ -510,10 +510,16 @@ void Background::processDue()
     const rust::Vec<rust::String> finished = bg_process_due();
     QString chime;
     for (const rust::String &line : finished) {
-        // summary \t body \t sound \t notify \t dismissId \t chime
+        // summary \t body \t sound \t notify \t dismissId \t chime \t step
         const QStringList parts = fromRust(line).split(QLatin1Char('\t'));
-        if (parts.size() < 6)
+        if (parts.size() < 7)
             continue;
+        if (!parts[6].isEmpty()) {
+            // A routine stepped on: one soft cue, no notification.
+            if (parts[2] == QLatin1String("1"))
+                previewChime(parts[5]);
+            continue;
+        }
         if (parts[3] == QLatin1String("1"))
             notify(parts[0], parts[1], parts[4].toInt());
         if (parts[2] == QLatin1String("1"))

@@ -18,7 +18,7 @@ void main() {
     float liquid = fill(surface - p.y) * inside * step(0.003, lv);
     float depth = clamp((p.y - surface) / 0.9, 0.0, 1.0);
     vec3 lc = mix(mix(color2.rgb, vec3(1.0), 0.25), color.rgb * 0.85, depth);
-    col = over(col, glowc(mix(color.rgb, color2.rgb, 0.5), exp(-max(glass, 0.0) * 9.0) * 0.25 * lv));
+    col = over(col, glowc(mix(color.rgb, color2.rgb, 0.5), exp(-max(glass, 0.0) * 9.0) * 0.25 * lv * roundFade()));
     col = over(col, paint(mix(vec3(1.0), color.rgb, 0.15), inside * mix(0.08, 0.12, onLight)));
     col = over(col, paint(lc, liquid));
     col = over(col, paint(vec3(1.0), fill(abs(p.y - surface) - 0.012) * inside * 0.45 * step(0.01, lv)));
@@ -42,5 +42,5 @@ void main() {
     col = over(col, paint(vec3(1.0), streak * 0.5));
     vec3 cork = mix(vec3(0.62, 0.44, 0.3), color.rgb, 0.15);
     col = over(col, paint(cork, fill(roundedBox(p - vec2(0.0, -0.82), vec2(0.11, 0.08), 0.03))));
-    fragColor = col * qt_Opacity;
+    fragColor = col * qt_Opacity * boxFade();
 }

@@ -25,6 +25,14 @@ QQC2.Menu {
     QQC2.MenuItem { text: "Focus"; icon.name: "zoom-fit-best"; onTriggered: timerMenu.timer.openFocus() }
     QQC2.MenuItem { text: "Duplicate"; icon.name: "edit-copy"; onTriggered: timerMenu.timer.duplicate() }
     QQC2.MenuItem {
+        visible: !!timerMenu.timer && timerMenu.timer.isRoutine
+        height: visible ? implicitHeight : 0
+        text: "Next step"
+        icon.name: "media-skip-forward"
+        enabled: !!timerMenu.timer && (timerMenu.timer.running || timerMenu.timer.paused)
+        onTriggered: timerMenu.timer.skipStep()
+    }
+    QQC2.MenuItem {
         text: "Reset"
         icon.name: "edit-undo"
         enabled: !!timerMenu.timer && !timerMenu.timer.idle

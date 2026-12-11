@@ -19,15 +19,21 @@ ColumnLayout {
 
     function save(start) {
         const g = App.currentGroup
+        const routineJson = routineSwitch.checked ? routineLoader.item.json() : ""
         let r = row
+        // A routine is set before starting, since setting one starts over.
         if (isNew)
-            r = App.addCustomTimer(g, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked, start)
+            r = App.addCustomTimer(g, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked,
+                                   start && !routineJson)
         else
             App.editTimer(g, row, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked)
         if (r >= 0) {
+            App.setTimerRoutine(g, r, routineJson)
             App.setTimerChime(g, r, chime.value)
             App.setTimerProgress(g, r, progressStyle.value)
             App.setTimerCard(g, r, cardLook.value)
+            if (start && routineJson)
+                App.toggle(g, r)
         }
         page.done()
     }
@@ -50,10 +56,29 @@ ColumnLayout {
             text: page.existing ? page.existing.label : (page.tpl.label || "")
             Component.onCompleted: forceActiveFocus()
         }
+        QQC2.Switch {
+            id: routineSwitch
+            Kirigami.FormData.label: "Routine:"
+            text: "Play steps in sequence"
+            checked: page.existing ? !!page.existing.routine : !!page.tpl.routine
+        }
         DurationPicker {
             id: duration
+            visible: !routineSwitch.checked
             Kirigami.FormData.label: "Duration:"
             initialMs: page.existing ? page.existing.durationMs : page.tpl.duration_ms
+        }
+        Loader {
+            id: routineLoader
+            Kirigami.FormData.label: "Steps:"
+            Layout.fillWidth: true
+            Layout.preferredWidth: 360
+            active: routineSwitch.checked
+            visible: active
+            sourceComponent: RoutineEditor {
+                initial: page.existing ? page.existing.routine : page.tpl.routine
+                onPresetPicked: name => { if (!label.text.trim().length) label.text = name }
+            }
         }
         AnimationPicker {
             id: anim
@@ -79,7 +104,8 @@ ColumnLayout {
         QQC2.Switch {
             id: repeat
             Kirigami.FormData.label: "Repeat:"
-            text: "Start again when done"
+            enabled: !routineSwitch.checked
+            text: routineSwitch.checked ? "Set by the routine's rounds" : "Start again when done"
             checked: page.existing ? page.existing.repeat : page.tpl.repeat
         }
         QQC2.Switch {

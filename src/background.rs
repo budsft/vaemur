@@ -40,7 +40,8 @@ fn save(s: &State) {
 
 /// One line per finished timer: summary, body, sound (0/1), notify (0/1),
 /// the id a "Dismiss" button acts on (-1 for a repeating timer, which keeps
-/// running) and the chime, separated by tabs.
+/// running), the chime, and the step a routine moved on to (empty for a
+/// real finish), separated by tabs.
 pub fn bg_process_due() -> Vec<String> {
     with_state(|s| {
         let (changed, finished) = s.process_due(now_ms());
@@ -52,14 +53,18 @@ pub fn bg_process_due() -> Vec<String> {
             .into_iter()
             .map(|f| {
                 let (summary, body) = finished_text(&f.label, &f.group, f.repeating);
+                let step = f.step.as_deref().map(clean).unwrap_or_default();
+                // A step change cues only when the routine wants it.
+                let audible = f.sound && sound && (f.step.is_none() || f.cue);
                 format!(
-                    "{}\t{}\t{}\t{}\t{}\t{}",
+                    "{}\t{}\t{}\t{}\t{}\t{}\t{}",
                     clean(&summary),
                     clean(&body),
-                    u8::from(f.sound && sound),
-                    u8::from(notify),
-                    if f.repeating { -1 } else { i64::from(f.id) },
-                    f.chime
+                    u8::from(audible),
+                    u8::from(notify && f.step.is_none()),
+                    if f.repeating || f.step.is_some() { -1 } else { i64::from(f.id) },
+                    f.chime,
+                    step
                 )
             })
             .collect()

@@ -16,6 +16,10 @@ ShaderEffect {
     /// Time left, 0..1.
     property real level: 1
     property bool finished: false
+    /// `level` follows a breathing routine's steps (Breath), rather than
+    /// the time left.
+    property bool guidedBreath: false
+    readonly property real guided: guidedBreath ? 1 : 0
     readonly property real done: finished ? 1 : 0
     property bool live: false
     property real energy: live ? 1 : 0

@@ -34,6 +34,13 @@ QtObject {
             break
         }
         case "plus": App.addTime(App.currentGroup, +p[1], +p[2]); break
+        case "edit": Ui.editTimer(+p[1]); delay = 500; break
+        case "routine": {
+            const pr = Util.routinePresets[+p[2]]
+            App.setTimerRoutine(App.currentGroup, +p[1], JSON.stringify({
+                steps: pr.steps.map(st => ({ label: st[0], duration_ms: st[1] * 1000 })), rounds: pr.rounds, cue: true }))
+            break
+        }
         case "prog": App.setTimerProgress(App.currentGroup, +p[1], p[2]); break
         case "card": App.setTimerCard(App.currentGroup, +p[1], p[2]); break
         case "section": Ui.settingsSection = +p[1]; delay = 300; break
