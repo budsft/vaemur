@@ -10,7 +10,7 @@ TimerItem {
     readonly property bool hovered: hover.hovered
     dialItem: dial
     height: 64 * s
-    z: dial.animating ? 2 : 0
+    z: lifted ? 3 : (dial.animating ? 2 : 0)
 
     HoverHandler { id: hover }
 
@@ -49,9 +49,10 @@ TimerItem {
         anchors.topMargin: 3
         anchors.bottomMargin: 3
         radius: 14 * row.s
-        color: row.dragging ? Kirigami.Theme.backgroundColor
-             : Qt.alpha(Kirigami.Theme.textColor, row.hovered ? 0.06 : 0.035)
-        border.width: row.finished || row.dragging ? 1.5 : 0
+        readonly property bool aloft: row.dragging || row.lifted
+        color: Qt.tint(Kirigami.Theme.backgroundColor,
+                       Qt.alpha(Kirigami.Theme.textColor, row.hovered && !aloft ? 0.06 : 0.035))
+        border.width: row.finished || aloft ? 1.5 : 0
         border.color: Ui.accent
         transform: Scale {
             origin.x: row.grabOffset.x

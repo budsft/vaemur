@@ -10,7 +10,7 @@ TimerItem {
     readonly property real s: Ui.cardScale
     readonly property bool hovered: hover.hovered
     dialItem: dial
-    z: dial.animating ? 2 : 0
+    z: lifted ? 3 : (dial.animating ? 2 : 0)
 
     function openMenu() {
         menuComponent.createObject(Ui.dragLayer || card, { timer: card }).popup()
@@ -49,10 +49,14 @@ TimerItem {
         anchors.fill: parent
         anchors.margins: 6
         radius: 20 * card.s
-        color: card.dragging ? Kirigami.Theme.backgroundColor
-             : Qt.alpha(Kirigami.Theme.textColor, card.hovered ? 0.065 : 0.04)
-        border.width: card.finished ? 1.5 : 1
-        border.color: card.finished || card.dragging ? Ui.accent : Qt.alpha(Kirigami.Theme.textColor, card.hovered ? 0.12 : 0.06)
+        // Opaque (the tint the translucent fill gives over the window), so
+        // a card travelling over others (dragged or moved) hides them, and
+        // color changes never fade through gray.
+        readonly property bool aloft: card.dragging || card.lifted
+        color: Qt.tint(Kirigami.Theme.backgroundColor,
+                       Qt.alpha(Kirigami.Theme.textColor, card.hovered && !aloft ? 0.065 : 0.04))
+        border.width: card.finished || aloft ? 1.5 : 1
+        border.color: card.finished || aloft ? Ui.accent : Qt.alpha(Kirigami.Theme.textColor, card.hovered ? 0.12 : 0.06)
         // Lifted while dragged; shrinks toward the pointer over a group tab
         // so the tab's highlight shows.
         transform: Scale {
