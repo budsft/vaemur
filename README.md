@@ -34,6 +34,8 @@ A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigam
 | **Focus** on one timer, here a breathing routine with the Breath orb | **Compact** rows with the group sidebar |
 | <img alt="The timer editor's Timer tab with a routine of four steps: Inhale, Hold, Exhale, Hold, four seconds each, six rounds" src="data/screenshots/routine-editor.png" width="380"> | <img alt="Settings, Progress style: the shapes Hourglass, Moon, Candle, Potion, Sunset, Segments, Disc, Breath and Random" src="data/screenshots/progress-styles.png" width="380"> |
 | **Routines**: named steps for any number of rounds | **Progress styles**: animated rings and shapes |
+| <img alt="Regular view with the groups in a sidebar on the left (Today, Kitchen, Study, Wellbeing, Work) and eight timer cards, one pink, one blue and one in plain gray" src="data/screenshots/sidebar.png" width="380"> | <img alt="Settings, Digits: Roll, Flip, Dissolve, Drop, Drum and Decode, each caught mid-change from 1:00 to 0:59" src="data/screenshots/digit-styles.png" width="380"> |
+| **Sidebar**: groups on the left (Settings › General), with timers in colors of their own | **Digits**: each style caught mid-change |
 
 `scripts/screenshots.sh` retakes these from a staged set of timers.
 

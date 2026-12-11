@@ -43,6 +43,12 @@ shoot focus-breath regular top 560 600 1 "wait 600;focus 2;wait 700;move 280 590
 shoot compact compact left 600 660 0 "wait 1500;move 330 600;wait 300"
 shoot routine-editor regular top 760 640 0 "wait 600;edit 2;wait 600;move 5 630;wait 200"
 shoot progress-styles regular top 900 680 1 "wait 600;open settings;section 2;wait 800;wheel 600 450 -1060;wait 900;move 5 670;wait 200"
+# Groups in the sidebar, with a few timers in colors of their own (and one
+# with none).
+shoot sidebar regular left 1040 680 1 "wait 1200;color 0 #ec4899;color 3 none;color 6 #0ea5e9;wait 500;move 640 670;wait 300"
+# The digit styles caught mid-change: the gallery ticks a second after it
+# opens, and its sixth tick turns 1:00 into 0:59.
+shoot digit-styles regular top 900 470 0 "wait 600;set digits roll;open settings;section 4;wait ${DIGIT_WAIT:-5860};move 5 460"
 
 # Social preview (1280x640): upload it in the repository's Settings.
 # rsvg-convert only loads images next to the SVG, so they're copied there.

@@ -37,12 +37,20 @@
       <image>https://raw.githubusercontent.com/budsft/vaemur/main/data/screenshots/compact.png</image>
     </screenshot>
     <screenshot>
+      <caption>Groups in a sidebar on the left, with timers in colors of their own</caption>
+      <image>https://raw.githubusercontent.com/budsft/vaemur/main/data/screenshots/sidebar.png</image>
+    </screenshot>
+    <screenshot>
       <caption>Editing a routine: named steps, rounds and a soft cue at each step</caption>
       <image>https://raw.githubusercontent.com/budsft/vaemur/main/data/screenshots/routine-editor.png</image>
     </screenshot>
     <screenshot>
       <caption>Choosing a progress style: animated rings and shapes</caption>
       <image>https://raw.githubusercontent.com/budsft/vaemur/main/data/screenshots/progress-styles.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Choosing how the digits change, each style caught mid-change</caption>
+      <image>https://raw.githubusercontent.com/budsft/vaemur/main/data/screenshots/digit-styles.png</image>
     </screenshot>
   </screenshots>
   <url type="homepage">https://github.com/budsft/vaemur</url>

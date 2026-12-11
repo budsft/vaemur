@@ -42,6 +42,8 @@ groups = [
 ]
 state = {"version": 1, "next_id": 200, "current_group": 0, "groups": groups,
          "settings": {"view": view, "tabs": tabs, "animation": "random", "progress": "classic",
-                      "card_look": "plain", "sizes": {view: [w, h]}}}
+                      "card_look": "plain", "sizes": {view: [w, h]},
+                      # Still digits, so no shot catches a time mid-change.
+                      "digits": "none"}}
 os.makedirs(os.path.join(cfg, "vaemur"), exist_ok=True)
 json.dump(state, open(os.path.join(cfg, "vaemur", "state.json"), "w"))
