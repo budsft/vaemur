@@ -222,11 +222,12 @@ Item {
         opacity: sa.contentOpacity
         scale: sa.contentScale
 
-        Text {
+        TimeText {
             id: timeLabel
             anchors.horizontalCenter: parent.horizontalCenter
             text: dial.shownTime
             color: Kirigami.Theme.textColor
+            accent: dial.accent
             font.pixelSize: Math.max(10, dial.width * (dial.textBelow ? (dial.shownTime.length > 5 ? 0.12 : 0.15)
                                                                   : (dial.shownTime.length > 5 ? 0.19 : 0.235)) * dial.textScale)
             font.weight: Font.Medium

@@ -147,6 +147,23 @@ QtObject {
         return cardLooks.some(c => c.key === k) ? k : "plain"
     }
 
+    // Keep in step with DIGIT_STYLES in src/model.rs. `ms` is how long a
+    // change takes (at Plasma's normal animation speed).
+    readonly property var digitStyles: [
+        { key: "none", name: "None", hint: "Digits change at once", ms: 0 },
+        { key: "roll", name: "Roll", hint: "Digits roll past like an odometer", ms: 420 },
+        { key: "flip", name: "Flip", hint: "Split-flap halves fold down", ms: 480 },
+        { key: "fade", name: "Dissolve", hint: "Each digit melts into the next", ms: 420 },
+        { key: "drop", name: "Drop", hint: "New digits drop in with a bounce; old ones tip away", ms: 560 },
+        { key: "drum", name: "Drum", hint: "Digits printed round a turning drum", ms: 460 },
+        { key: "decode", name: "Decode", hint: "Digits flicker through numbers, then lock in", ms: 420 }
+    ]
+
+    function digitInfo(key) {
+        for (const d of digitStyles) if (d.key === key) return d
+        return digitStyles[1]
+    }
+
     function progressName(key) {
         if (key === "random") return "Random"
         if (key === "inherit") return "Default"

@@ -108,6 +108,22 @@ pub fn valid_card(choice: &str, allow_inherit: bool) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// Digit motion
+// ---------------------------------------------------------------------------
+
+/// How the time's digits change (qml/TimeText.qml): "none" swaps them at
+/// once; the rest animate only the characters that change.
+pub const DIGIT_STYLES: [&str; 7] = ["none", "roll", "flip", "fade", "drop", "drum", "decode"];
+
+fn default_digits() -> String {
+    "roll".into()
+}
+
+pub fn valid_digits(choice: &str) -> bool {
+    DIGIT_STYLES.contains(&choice)
+}
+
+// ---------------------------------------------------------------------------
 // Animations
 // ---------------------------------------------------------------------------
 
@@ -534,6 +550,8 @@ pub struct Settings {
     /// taken by the size setting.
     #[serde(rename = "card_look")]
     pub card: String,
+    /// How the time's digits change: a digit style.
+    pub digits: String,
     pub notify: bool,
     pub reduce_motion: bool,
     /// Remembered window size for each view mode.
@@ -576,6 +594,7 @@ impl Default for Settings {
             chime: default_chime(),
             progress: default_progress(),
             card: default_card(),
+            digits: default_digits(),
             notify: true,
             reduce_motion: false,
             sizes: Default::default(),
@@ -714,6 +733,9 @@ impl State {
         }
         if !valid_card(&self.settings.card, false) {
             self.settings.card = default_card();
+        }
+        if !valid_digits(&self.settings.digits) {
+            self.settings.digits = default_digits();
         }
         for g in &mut self.groups {
             g.template.duration_ms = clamp_duration(g.template.duration_ms);
@@ -1648,6 +1670,19 @@ mod tests {
         assert_eq!(s.settings.card, "plain");
         let json = serde_json::to_string(&s.settings).unwrap();
         assert!(json.contains("\"card_look\":\"plain\""), "{json}");
+    }
+
+    #[test]
+    fn digit_styles_default_and_are_validated() {
+        let old: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.digits, "roll", "a config from before digit motion gets the default");
+        let mut s = state();
+        s.settings.digits = "flip".into();
+        s.normalize();
+        assert_eq!(s.settings.digits, "flip");
+        s.settings.digits = "wobble".into();
+        s.normalize();
+        assert_eq!(s.settings.digits, "roll");
     }
 
     #[test]

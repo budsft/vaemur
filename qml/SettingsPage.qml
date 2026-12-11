@@ -25,6 +25,7 @@ Item {
         { name: "Start animation", icon: "media-playback-start", hint: "Plays when a timer starts", body: startSection },
         { name: "Progress style", icon: "chronometer", hint: "How a running timer shows the time left", body: progressSection },
         { name: "Card look", icon: "preferences-desktop-wallpaper", hint: "What a timer's card is filled with", body: cardSection },
+        { name: "Digits", icon: "preferences-desktop-font", hint: "How the time's digits change", body: digitSection },
         { name: "Presets", icon: "bookmarks", hint: "Quick durations and routines", body: presetsSection },
         { name: "Alerts", icon: "preferences-desktop-notification-bell", hint: "When a timer is done", body: alertsSection },
         { name: "About", icon: "help-about", hint: "Vaemur", body: aboutSection }
@@ -240,7 +241,7 @@ Item {
             }
             QQC2.Switch {
                 width: parent.width
-                text: "Reduce motion (no start animations, still progress styles)"
+                text: "Reduce motion (no start animations, still progress styles and digits)"
                 checked: page.s.reduce_motion
                 onToggled: Ui.setSetting("reduce_motion", checked)
             }
@@ -285,6 +286,24 @@ Item {
                 width: parent.width
                 value: page.s.card_look || "plain"
                 onPicked: key => Ui.setSetting("card_look", key)
+            }
+        }
+    }
+
+    Component {
+        id: digitSection
+        Column {
+            spacing: 10
+            QQC2.Label {
+                width: parent.width
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                text: "How the time's digits change as a timer counts. Only the digits that change move, for about half a second; None swaps them at once. Reduce motion (under Start animation) turns this off too."
+            }
+            DigitGallery {
+                width: parent.width
+                value: page.s.digits || "roll"
+                onPicked: key => Ui.setSetting("digits", key)
             }
         }
     }

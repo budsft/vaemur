@@ -1007,6 +1007,7 @@ impl qobject::App {
                 "chime" if crate::model::valid_chime(&value, false) => s.chime = value,
                 "progress" if crate::model::valid_progress(&value, false) => s.progress = value,
                 "card_look" if crate::model::valid_card(&value, false) => s.card = value,
+                "digits" if crate::model::valid_digits(&value) => s.digits = value,
                 "notify" => s.notify = truthy,
                 "reduce_motion" => s.reduce_motion = truthy,
                 "routines" => match serde_json::from_str(&value) {

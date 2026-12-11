@@ -143,13 +143,14 @@ TimerItem {
             }
         }
 
-        Text {
+        TimeText {
             id: time
             anchors.right: actions.left
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             text: dial.shownTime
             color: row.finished ? Ui.accent : Kirigami.Theme.textColor
+            accent: Ui.accent
             font.pixelSize: 22 * row.s
             font.weight: Font.Medium
             font.features: { "tnum": 1 }
