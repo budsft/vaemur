@@ -1,4 +1,4 @@
-use cxx_qt_build::{CxxQtBuilder, QmlFile, QmlModule, QResource, QResources};
+use cxx_qt_build::{CxxQtBuilder, QResource, QResources, QmlFile, QmlModule};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -29,7 +29,12 @@ fn qsb() -> PathBuf {
             }
         }
     }
-    for dir in ["/usr/lib/qt6/bin", "/usr/lib/qt6/libexec", "/usr/lib/x86_64-linux-gnu/qt6/bin", "/usr/lib/x86_64-linux-gnu/qt6/libexec"] {
+    for dir in [
+        "/usr/lib/qt6/bin",
+        "/usr/lib/qt6/libexec",
+        "/usr/lib/x86_64-linux-gnu/qt6/bin",
+        "/usr/lib/x86_64-linux-gnu/qt6/libexec",
+    ] {
         let candidate = Path::new(dir).join("qsb");
         if candidate.exists() {
             return candidate;
@@ -66,8 +71,8 @@ fn main() {
         let prelude_path = Path::new(&dir).join("prelude.glsl");
         println!("cargo::rerun-if-changed={}", prelude_path.display());
         println!("cargo::rerun-if-changed={dir}");
-        let prelude = std::fs::read_to_string(&prelude_path)
-            .unwrap_or_else(|e| panic!("{}: {e}", prelude_path.display()));
+        let prelude =
+            std::fs::read_to_string(&prelude_path).unwrap_or_else(|e| panic!("{}: {e}", prelude_path.display()));
         for body in sorted_files(&dir, "frag") {
             println!("cargo::rerun-if-changed={}", body.display());
             let name = format!("{family}-{}", body.file_name().unwrap().to_string_lossy());
@@ -88,9 +93,7 @@ fn main() {
             .status()
             .unwrap_or_else(|e| panic!("running {} (install qt6-shadertools): {e}", qsb.display()));
         assert!(status.success(), "qsb failed for {}", src.display());
-        resources = resources.file(
-            qt_build_utils::QResourceFile::new(&dst).alias(format!("shaders/{name}.qsb")),
-        );
+        resources = resources.file(qt_build_utils::QResourceFile::new(&dst).alias(format!("shaders/{name}.qsb")));
     }
 
     // Assets: logo, chimes, group symbols.
@@ -106,15 +109,13 @@ fn main() {
     }
     println!("cargo::rerun-if-changed=assets/sounds");
 
-    let builder = CxxQtBuilder::new_qml_module(
-        QmlModule::new("io.github.budsft.vaemur").qml_files(qml),
-    )
-    .qt_module("Gui")
-    .qt_module("Quick")
-    .qt_module("DBus")
-    .files(["src/app.rs", "src/native.rs"])
-    .cpp_files(["src/native/shim.h", "src/native/tray.h", "src/native/shim.cpp"])
-    .qrc_resources(QResources::new().resource(resources));
+    let builder = CxxQtBuilder::new_qml_module(QmlModule::new("io.github.budsft.vaemur").qml_files(qml))
+        .qt_module("Gui")
+        .qt_module("Quick")
+        .qt_module("DBus")
+        .files(["src/app.rs", "src/native.rs"])
+        .cpp_files(["src/native/shim.h", "src/native/tray.h", "src/native/shim.cpp"])
+        .qrc_resources(QResources::new().resource(resources));
 
     // SAFETY: only adds an include path for the hand-written headers.
     let builder = unsafe {

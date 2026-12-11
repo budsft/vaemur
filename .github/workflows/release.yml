@@ -1,0 +1,175 @@
+name: Release
+
+# A pushed tag vX.Y.Z builds the Arch and Debian packages, smoke-tests them
+# and publishes a GitHub release with them. Run by hand, or on a pull
+# request that touches packaging, it builds and tests the packages without
+# publishing (a dry run).
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'packaging/**'
+      - 'debian/**'
+      - 'scripts/**'
+      - 'Makefile'
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Check versions
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          deb=$(head -1 debian/changelog | sed 's/.*(\(.*\)).*/\1/')
+          arch=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
+          echo "Cargo.toml $version, debian/changelog $deb, PKGBUILD $arch"
+          fail=0
+          [ "$deb" = "$version" ] || { echo "::error::debian/changelog is at $deb"; fail=1; }
+          [ "$arch" = "$version" ] || { echo "::error::PKGBUILD is at $arch"; fail=1; }
+          grep -q "<release version=\"$version\"" data/io.github.budsft.vaemur.metainfo.xml \
+            || { echo "::error::metainfo has no <release> for $version"; fail=1; }
+          grep -q "vaemur $version" data/vaemur.1 || { echo "::error::man page is not at $version"; fail=1; }
+          if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$version" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match version $version"; fail=1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          exit $fail
+
+  debian:
+    name: Debian package (${{ matrix.arch }})
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: debian:trixie
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git devscripts equivs \
+            build-essential lintian dbus procps
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: mk-build-deps -i -r -t "apt-get -y -qq --no-install-recommends" debian/control
+      # Only the crate downloads are cached: release builds start clean.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-targets: false
+      - name: Vendor crates
+        run: scripts/vendor.sh
+      - name: Build package
+        run: dpkg-buildpackage -us -uc -b
+      - name: Lintian
+        run: lintian --no-tag-display-limit --fail-on error ../vaemur_*.deb
+      - name: Install and smoke test
+        run: |
+          apt-get install -y -qq ../vaemur_*.deb
+          vaemur --version
+          scripts/smoke.sh vaemur
+      - name: Collect package
+        run: mkdir -p dist && cp ../vaemur_*.deb dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.arch }}
+          path: dist/*.deb
+          if-no-files-found: error
+
+  arch:
+    name: Arch package (x86_64)
+    needs: version
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm --needed git rust qt6-base qt6-declarative qt6-shadertools \
+            qt6-svg qt6-wayland kirigami qqc2-breeze-style breeze-icons hicolor-icon-theme \
+            namcap dbus procps-ng
+      - uses: actions/checkout@v4
+      - name: Build package
+        # makepkg won't run as root; the tarball from make-dist.sh sits next
+        # to the PKGBUILD, so makepkg uses it instead of downloading.
+        run: |
+          useradd -m builder
+          chown -R builder: .
+          su builder -c 'scripts/make-dist.sh && cd packaging/arch && makepkg -f --noconfirm'
+      - name: Namcap
+        run: namcap packaging/arch/vaemur-*.pkg.tar.zst || true
+      - name: Install and smoke test
+        run: |
+          pacman -U --noconfirm packaging/arch/vaemur-${{ needs.version.outputs.version }}-*.pkg.tar.zst
+          vaemur --version
+          scripts/smoke.sh vaemur
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-x86_64
+          path: packaging/arch/vaemur-${{ needs.version.outputs.version }}-*.pkg.tar.zst
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [version, debian, arch]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Source tarball and checksums
+        run: |
+          v=${{ needs.version.outputs.version }}
+          git archive --prefix "vaemur-$v/" -o "dist/vaemur-$v.tar.gz" HEAD
+          cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - name: Release notes
+        run: |
+          v=${{ needs.version.outputs.version }}
+          {
+            echo "## What's new"
+            echo
+            # The top debian/changelog entry, as a Markdown list.
+            awk 'NR > 1 && /^ -- / { exit } NR > 2' debian/changelog \
+              | sed -e 's/^  \* /- /' -e 's/^    /  /' | grep -v '^$'
+            echo
+            echo "## Install"
+            echo
+            echo "- **Arch Linux:** \`sudo pacman -U vaemur-$v-1-x86_64.pkg.tar.zst\`"
+            echo "- **Debian 13 (trixie) and newer:** \`sudo apt install ./vaemur_${v}_amd64.deb\` (or \`_arm64.deb\`)"
+            echo
+            echo "Check downloads against \`SHA256SUMS\`."
+          } > notes.md
+          cat notes.md
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
+            --title "Vaemur ${{ needs.version.outputs.version }}" --notes-file notes.md

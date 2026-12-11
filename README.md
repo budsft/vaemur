@@ -1,5 +1,8 @@
 # Vaemur
 
+[![CI](https://github.com/budsft/vaemur/actions/workflows/ci.yml/badge.svg)](https://github.com/budsft/vaemur/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/budsft/vaemur)](https://github.com/budsft/vaemur/releases/latest)
+
 A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigami.
 
 - **Timer groups.** Keep timers in groups such as General, Cooking, Study or Work, each with its own icon and color. Add, rename, reorder and delete groups from the chips at the top.
@@ -56,6 +59,15 @@ How Vaemur stays light:
 
 Command line: `vaemur [--view mini|compact|regular|focus] [--hidden]`. `--hidden` starts straight into background mode.
 
+## Install
+
+Download a package from the [latest release](https://github.com/budsft/vaemur/releases/latest):
+
+- **Arch Linux:** `sudo pacman -U vaemur-<version>-1-x86_64.pkg.tar.zst`
+- **Debian 13 (trixie) and newer:** `sudo apt install ./vaemur_<version>_amd64.deb` (or `_arm64.deb`)
+
+Or build it yourself, as below.
+
 ## Building
 
 Requirements: Rust 1.85+, Qt 6.8+ (base, declarative, shadertools, svg, wayland) and Kirigami 6.
@@ -67,6 +79,15 @@ cargo test
 ```
 
 State is saved to `~/.config/vaemur/state.json`.
+
+`scripts/smoke.sh target/release/vaemur` runs the app headless and opens every style, look, Settings section, editor and view, failing on any QML error.
+
+### Continuous integration and releases
+
+- **CI** (`.github/workflows/ci.yml`), on every push to `main` and every pull request: rustfmt, clippy, tests, metadata validation and the smoke test on Arch (the latest Qt), plus the Debian package on trixie (Qt 6.8), which is built, linted with lintian, installed and smoke-tested. Crate downloads and build output are cached between runs.
+- **Release** (`.github/workflows/release.yml`), on a pushed `vX.Y.Z` tag: checks that Cargo.toml, the PKGBUILD, debian/changelog, the metainfo and the man page all agree with the tag, builds and smoke-tests the Arch (x86_64) and Debian (amd64, arm64) packages, and publishes a GitHub release with them, a source tarball, `SHA256SUMS` and notes from debian/changelog. Pull requests that touch packaging run it as a dry run, without publishing.
+
+To release: bump the version in those five places, merge, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
 ### Packages
 
@@ -82,7 +103,9 @@ src/app.rs          cxx-qt QObject: QML singleton + list model of the current gr
 src/background.rs   state access for the window-less background mode
 src/native/         C++ shim: single instance, notifications, tray, timerfd, KWin, background mode
 qml/                the UI; Anim*.qml are the start animations
-shaders/            ring, liquid and aurora fragment shaders (baked with qsb at build time)
+shaders/            fragment shaders for the rings, shapes and card looks (baked with qsb at build time)
+scripts/            packaging, benchmark, smoke test
+.github/workflows/  CI and releases
 assets/             logo, group icons, chime
 ```
 

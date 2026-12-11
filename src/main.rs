@@ -42,7 +42,8 @@ fn main() {
         if let Some(mut a) = app.as_mut() {
             a.as_mut().set_application_name(&QString::from("vaemur"));
             a.as_mut().set_organization_name(&QString::from("vaemur"));
-            a.as_mut().set_application_version(&QString::from(env!("CARGO_PKG_VERSION")));
+            a.as_mut()
+                .set_application_version(&QString::from(env!("CARGO_PKG_VERSION")));
         }
         let code = native::ffi::run_background();
         drop(app);
@@ -61,7 +62,8 @@ fn main() {
         a.as_mut().set_application_name(&QString::from("vaemur"));
         a.as_mut().set_organization_name(&QString::from("vaemur"));
         a.as_mut().set_organization_domain(&QString::from("budsft.github.io"));
-        a.as_mut().set_application_version(&QString::from(env!("CARGO_PKG_VERSION")));
+        a.as_mut()
+            .set_application_version(&QString::from(env!("CARGO_PKG_VERSION")));
         a.as_mut().set_application_display_name(&QString::from("Vaemur"));
     }
     QGuiApplication::set_desktop_file_name(&QString::from("io.github.budsft.vaemur"));
