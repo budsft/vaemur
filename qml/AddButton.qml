@@ -34,7 +34,7 @@ Rectangle {
         height: width
         source: "list-add"
         isMask: true
-        color: "white"
+        color: Util.ink(Ui.accent)
     }
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }

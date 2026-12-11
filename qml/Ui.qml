@@ -9,11 +9,25 @@ QtObject {
     id: ui
 
     readonly property var settings: JSON.parse(App.settingsJson)
-    readonly property var groups: JSON.parse(App.groupsJson)
+    /// Each group's color as stored ("#rrggbb" or "none") is `accentKey`;
+    /// `accent` is the color to draw.
+    readonly property var groups: JSON.parse(App.groupsJson).map(
+        g => Object.assign(g, { accentKey: g.accent, accent: ui.accentColor(g.accent) }))
     readonly property var group: groups[App.currentGroup] || fallbackGroup
     readonly property color accent: group.accent
     readonly property var featured: JSON.parse(App.featuredJson)
     readonly property real cardScale: Util.cardScales[settings.card_size] || 1
+    /// The gray drawn for "no color": between the theme's text and
+    /// background (set by Main), so it suits light and dark themes.
+    property color neutral: "#7c7f83"
+    /// "No color" in card looks: a mid gray in either theme, since the
+    /// looks are tuned for mid-tone accents (a light gray would wash a dark
+    /// theme's card out under its light text).
+    readonly property color neutralLook: "#7f8288"
+    /// A stored color ("#rrggbb" or "none") → the color to draw.
+    function accentColor(key) {
+        return !key || key === "none" ? ui.neutral : key
+    }
     readonly property bool hasFinished: groups.some(g => g.finished > 0)
     /// Group tabs in a sidebar on the left instead of along the top.
     readonly property bool sideTabs: settings.tabs === "left"
@@ -39,7 +53,7 @@ QtObject {
     property int focusRow: 0
 
     readonly property var fallbackGroup: ({
-        name: "", icon: "general", accent: "#8b5cf6", count: 0, running: 0, finished: 0,
+        name: "", icon: "general", accent: "#8b5cf6", accentKey: "#8b5cf6", count: 0, running: 0, finished: 0,
         template: { label: "", duration_ms: 300000, animation: "inherit", repeat: false, sound: true, auto_start: false }
     })
 

@@ -19,6 +19,7 @@ for l in glass silk tide nightsky synthwave blueprint topo bokeh; do steps="$ste
 for d in flip fade drop drum decode none random roll; do steps="$steps;set digits $d;wait 1100"; done
 steps="$steps;digits 0 flip;digits 1 random;wait 1100;view compact;wait 1100;view mini;wait 1100;view regular;digits 0 inherit;digits 1 inherit"
 for i in 0 1 2 3 4 5 6 7; do steps="$steps;open settings;section $i;wait 300;close"; done
+steps="$steps;color 0 #ec4899;color 1 none;wait 150;view compact;wait 300;view regular;color 0 inherit"
 steps="$steps;routine 1 1;edit 1;tab 1;wait 300;tab 2;wait 300;close"
 steps="$steps;open timer;wait 300;close;open template;wait 300;tab 1;wait 300;close"
 steps="$steps;custom 2000;wait 2600;view compact;wait 300;view mini;wait 300;view focus;wait 300;quit"

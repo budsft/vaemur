@@ -64,6 +64,7 @@ Item {
                     stepIndex: slot.model.stepIndex
                     round: slot.model.round
                     digitStyle: slot.model.digitStyle
+                    colorChoice: slot.model.colorChoice
                     total: view.count
                 }
             }
@@ -117,6 +118,7 @@ Item {
             spanMs: ft.spanMs
             progressStyle: ft.shownProgress
             digitStyle: ft.shownDigits
+            accent: ft.accent
             TapHandler { onTapped: ft.primary() }
         }
 
@@ -157,8 +159,8 @@ Item {
             IconButton {
                 anchors.verticalCenter: parent.verticalCenter
                 size: 56
-                fill: Ui.accent
-                iconColor: "white"
+                fill: ft.accent
+                iconColor: Util.ink(ft.accent)
                 icon: ft.finished ? "dialog-ok-apply" : ft.running ? "media-playback-pause" : "media-playback-start"
                 tip: ft.finished ? "Dismiss" : ft.running ? "Pause" : "Start"
                 onClicked: ft.primary()

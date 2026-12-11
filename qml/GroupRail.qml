@@ -156,7 +156,7 @@ Item {
                     id: badgeText
                     anchors.centerIn: parent
                     text: badge.alert ? row.g.finished : (badge.busy ? row.g.running : row.g.count)
-                    color: badge.alert || badge.busy ? "white" : Kirigami.Theme.disabledTextColor
+                    color: badge.alert ? "white" : badge.busy ? Util.ink(row.g.accent) : Kirigami.Theme.disabledTextColor
                     font.pixelSize: 11
                     font.weight: Font.DemiBold
                 }

@@ -7,6 +7,7 @@ import io.github.budsft.vaemur
 // size · resize w h · add · custom ms · toggle row · reset row · plus row ms ·
 // edit row · routine row presetIndex · prog row style · card row look ·
 // digits row style ·
+// color row value (#rrggbb, none, inherit) ·
 // group index · view name · focus row · set key value · open settings|timer|
 // template|group · section n · tab n · close · click x y [right] · press x y ·
 // move x y · release x y · wheel x y dy · hide · quit (x, y in window
@@ -48,6 +49,7 @@ QtObject {
         case "prog": App.setTimerProgress(App.currentGroup, +p[1], p[2]); break
         case "card": App.setTimerCard(App.currentGroup, +p[1], p[2]); break
         case "digits": App.setTimerDigits(App.currentGroup, +p[1], p[2]); break
+        case "color": App.setTimerColor(App.currentGroup, +p[1], p[2]); break
         case "section": Ui.settingsSection = +p[1]; delay = 300; break
         case "resize": window.width = +p[1]; window.height = +p[2]; delay = 400; break
         case "size":

@@ -10,6 +10,8 @@ RowLayout {
 
     property string value: "inherit"
     property bool allowInherit: true
+    /// The color the preview is drawn in.
+    property color accent: Ui.accent
     /// What "Default" resolves to, shown in its label and in the preview.
     property string inheritsFrom: Ui.settings.progress
     readonly property var options: (allowInherit
@@ -52,6 +54,7 @@ RowLayout {
     }
 
     Dial {
+        accent: pp.accent
         Layout.preferredWidth: 46
         Layout.preferredHeight: 46
         showText: false

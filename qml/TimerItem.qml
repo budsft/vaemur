@@ -31,6 +31,8 @@ Item {
     required property int round
     /// A digit style, "random" or "inherit" (the template's).
     required property string digitStyle
+    /// "#rrggbb", "none" or "inherit" (the group's color).
+    required property string colorChoice
 
     property Dial dialItem: null
     /// Set while the timer is being dragged to a new place (TimerDrag).
@@ -51,6 +53,13 @@ Item {
         ? "+" + Util.formatSeconds((Clock.now - finishedAt) / 1000)
         : Util.formatMs(leftMs)
     readonly property string displayLabel: label || "Timer"
+    /// The color this timer is drawn in, as stored ("#rrggbb" or "none"):
+    /// its own, else its group's.
+    readonly property string colorKey: colorChoice && colorChoice !== "inherit" ? colorChoice
+        : (Ui.groups[group] ? Ui.groups[group].accentKey : "")
+    readonly property color accent: colorKey ? Ui.accentColor(colorKey) : Ui.accent
+    /// What its card look is tinted with (see Ui.neutralLook).
+    readonly property color lookColor: colorKey === "none" ? Ui.neutralLook : accent
     /// The card look this timer shows (Default and Random resolved).
     readonly property string shownCard: {
         const g = Ui.groups[group]
@@ -122,6 +131,7 @@ Item {
             return
         if (isRoutine)
             App.setTimerRoutine(group, r, routineJson)
+        App.setTimerColor(group, r, colorChoice)
         App.setTimerProgress(group, r, progressStyle)
         App.setTimerCard(group, r, cardLook)
         App.setTimerDigits(group, r, digitStyle)

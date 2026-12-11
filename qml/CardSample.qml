@@ -9,6 +9,7 @@ Rectangle {
     property string look: "plain"
     property bool live: false
     property bool showDial: true
+    property color accent: Ui.accent
     readonly property bool dark: Util.cardIsDark(look)
 
     radius: Math.min(width, height) * 0.16
@@ -21,6 +22,7 @@ Rectangle {
         active: sample.look !== "plain"
         sourceComponent: CardFx {
             look: sample.look
+            color: sample.accent
             radius: sample.radius
             level: 0.62
             live: sample.live && Ui.motion > 0
@@ -35,6 +37,7 @@ Rectangle {
         thickness: Math.max(2.5, width * 0.07)
         showText: false
         fraction: 0.62
+        accent: sample.accent
     }
     Rectangle {
         anchors.fill: parent
