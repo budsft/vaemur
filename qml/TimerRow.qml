@@ -86,6 +86,7 @@ TimerItem {
             running: row.running
             finished: row.finished
             timeText: row.timeText
+            progressStyle: row.shownProgress
 
             Kirigami.Icon {
                 anchors.centerIn: parent

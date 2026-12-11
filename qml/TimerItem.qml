@@ -20,6 +20,7 @@ Item {
     required property double finishedAt
     required property string animation
     required property bool sound
+    required property string progressStyle
 
     property Dial dialItem: null
     /// Set while the timer is being dragged to a new place (TimerDrag).
@@ -40,6 +41,12 @@ Item {
         ? "+" + Util.formatSeconds((Clock.now - finishedAt) / 1000)
         : Util.formatMs(leftMs)
     readonly property string displayLabel: label || "Timer"
+    /// The progress style this timer shows (Default and Random resolved).
+    readonly property string shownProgress: {
+        const g = Ui.groups[group]
+        return Util.resolveProgress(progressStyle, g ? g.template.progress : "inherit",
+                                    Ui.settings.progress, timerId * 7 + startSerial)
+    }
     readonly property string subtitle: finished ? "Done"
         : running ? "ends " + Util.clockTime(endMs)
         : paused ? "Paused"

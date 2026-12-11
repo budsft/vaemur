@@ -2,7 +2,7 @@ use cxx_qt_build::{CxxQtBuilder, QmlFile, QmlModule, QResource, QResources};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const SINGLETONS: &[&str] = &["Clock.qml", "Util.qml", "Ui.qml"];
+const SINGLETONS: &[&str] = &["Clock.qml", "FrameClock.qml", "Util.qml", "Ui.qml"];
 
 fn sorted_files(dir: &str, ext: &str) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
@@ -58,7 +58,22 @@ fn main() {
     std::fs::create_dir_all(&shader_out).unwrap();
     let mut resources = QResource::new();
     println!("cargo::rerun-if-changed=shaders");
-    for src in sorted_files("shaders", "frag") {
+    // Progress styles are bodies that share shaders/progress/prelude.glsl:
+    // glue each to it, as shaders/progress-<style>.frag.
+    let prelude_path = Path::new("shaders/progress/prelude.glsl");
+    println!("cargo::rerun-if-changed={}", prelude_path.display());
+    println!("cargo::rerun-if-changed=shaders/progress");
+    let prelude = std::fs::read_to_string(prelude_path).expect("shaders/progress/prelude.glsl");
+    let mut sources = sorted_files("shaders", "frag");
+    for body in sorted_files("shaders/progress", "frag") {
+        println!("cargo::rerun-if-changed={}", body.display());
+        let name = format!("progress-{}", body.file_name().unwrap().to_string_lossy());
+        let glued = shader_out.join(&name);
+        let text = std::fs::read_to_string(&body).unwrap();
+        std::fs::write(&glued, format!("{prelude}\n#line 1\n{text}")).unwrap();
+        sources.push(glued);
+    }
+    for src in sources {
         println!("cargo::rerun-if-changed={}", src.display());
         let name = src.file_name().unwrap().to_string_lossy().to_string();
         let dst = shader_out.join(format!("{name}.qsb"));

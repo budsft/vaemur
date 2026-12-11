@@ -16,6 +16,9 @@ Item {
     property real thickness: Math.max(3, Math.round(width * 0.046))
     property real textScale: 1
     property bool showText: true
+    /// "classic" (the still ring) or an animated style (ProgressFx.qml).
+    property string progressStyle: "classic"
+    readonly property bool fancy: progressStyle.length > 0 && progressStyle !== "classic"
     readonly property alias startAnimation: sa
     readonly property bool animating: sa.playing
 
@@ -65,18 +68,41 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 300 } }
     }
 
-    ProgressRing {
-        id: ring
+    Item {
+        id: ringLayer
         anchors.fill: parent
-        color: dial.accent
-        trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.09)
-        thickness: dial.thickness
-        progress: (dial.finished ? 1 : dial.shownFraction) * sa.reveal
-        glow: dial.running ? 0.45 : 0
         opacity: sa.ringOpacity * (dial.finished && (Math.floor(Clock.now / 1000) % 2) ? 0.35 : 1)
         Behavior on opacity {
             enabled: dial.finished
             OpacityAnimator { duration: 450; easing.type: Easing.InOutSine }
+        }
+
+        ProgressRing {
+            anchors.fill: parent
+            visible: !dial.fancy
+            color: dial.accent
+            trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.09)
+            thickness: dial.thickness
+            progress: (dial.finished ? 1 : dial.shownFraction) * sa.reveal
+            glow: dial.running ? 0.45 : 0
+        }
+
+        Loader {
+            id: fxLoader
+            // Effects reach about three ring widths past the ring.
+            readonly property real pad: dial.thickness * 3
+            anchors.fill: parent
+            anchors.margins: -pad
+            active: dial.fancy
+            sourceComponent: ProgressFx {
+                style: dial.progressStyle
+                color: dial.accent
+                trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.09)
+                thickness: dial.thickness
+                pad: fxLoader.pad
+                progress: (dial.finished ? 1 : dial.shownFraction) * sa.reveal
+                live: dial.running && Ui.motion > 0
+            }
         }
     }
 

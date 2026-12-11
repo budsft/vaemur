@@ -27,12 +27,25 @@ ColumnLayout {
         onPicked: key => Ui.setSetting("animation", key)
     }
 
+    Kirigami.Heading { level: 4; text: "Progress style"; Layout.topMargin: 8 }
+    QQC2.Label {
+        Layout.fillWidth: true
+        wrapMode: Text.Wrap
+        opacity: 0.7
+        text: "How the ring looks while a timer runs. Animated styles redraw about 30 times a second while one is running and on screen; Classic stays still. A group's template or a single timer can override it."
+    }
+    ProgressGallery {
+        Layout.fillWidth: true
+        value: page.s.progress || "classic"
+        onPicked: key => Ui.setSetting("progress", key)
+    }
+
     Kirigami.FormLayout {
         Layout.fillWidth: true
 
         QQC2.Switch {
             Kirigami.FormData.label: "Motion:"
-            text: "Reduce motion (no start animations)"
+            text: "Reduce motion (no start animations, still progress styles)"
             checked: page.s.reduce_motion
             onToggled: Ui.setSetting("reduce_motion", checked)
         }

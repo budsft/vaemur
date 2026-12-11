@@ -57,6 +57,7 @@ Item {
                     finishedAt: slot.model.finishedAt
                     animation: slot.model.animation
                     sound: slot.model.sound
+                    progressStyle: slot.model.progressStyle
                     total: view.count
                 }
             }
@@ -104,6 +105,7 @@ Item {
             finished: ft.finished
             timeText: ft.timeText
             subtitle: ft.subtitle
+            progressStyle: ft.shownProgress
             TapHandler { onTapped: ft.primary() }
         }
 

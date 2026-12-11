@@ -20,6 +20,7 @@ ColumnLayout {
         App.setTemplate(page.groupIndex, label.text, duration.valueMs, anim.value,
                         repeat.checked, sound.checked, auto.checked)
         App.setTemplateChime(page.groupIndex, chime.value)
+        App.setTemplateProgress(page.groupIndex, progressStyle.value)
         if (addTimer) {
             App.currentGroup = page.groupIndex
             App.addTimer(page.groupIndex)
@@ -65,6 +66,12 @@ ColumnLayout {
             Layout.fillWidth: true
             value: page.tpl.animation
             inheritsFrom: Ui.settings.animation
+        }
+        ProgressPicker {
+            id: progressStyle
+            Kirigami.FormData.label: "Progress style:"
+            Layout.fillWidth: true
+            value: page.tpl.progress || "inherit"
         }
         QQC2.Switch {
             id: auto

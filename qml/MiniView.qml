@@ -41,6 +41,8 @@ Item {
         running: mini.running
         finished: mini.finished
         timeText: Util.formatMs(mini.leftMs)
+        progressStyle: mini.has ? Util.resolveProgress(mini.f.progress, mini.f.templateProgress, Ui.settings.progress,
+                                                       mini.f.id * 7 + mini.f.startSerial) : "classic"
 
         Kirigami.Icon {
             anchors.centerIn: parent

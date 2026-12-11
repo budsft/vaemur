@@ -31,6 +31,25 @@ pub fn valid_chime(choice: &str, allow_inherit: bool) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// Progress styles
+// ---------------------------------------------------------------------------
+
+/// How a timer's ring looks while it counts down. "classic" is the static
+/// ring; the rest are animated shaders (qml/ProgressFx.qml). A style choice
+/// is one of these, "random", or (for templates and timers) "inherit".
+pub const PROGRESS_STYLES: [&str; 9] = [
+    "classic", "electric", "plasma", "flame", "neon", "aurora", "stardust", "heartbeat", "wave",
+];
+
+fn default_progress() -> String {
+    "classic".into()
+}
+
+pub fn valid_progress(choice: &str, allow_inherit: bool) -> bool {
+    choice == "random" || (allow_inherit && choice == "inherit") || PROGRESS_STYLES.contains(&choice)
+}
+
+// ---------------------------------------------------------------------------
 // Animations
 // ---------------------------------------------------------------------------
 
@@ -165,6 +184,9 @@ pub struct Timer {
     /// A chime name, "random" or "inherit" (the group template's).
     #[serde(default = "inherit")]
     pub chime: String,
+    /// A progress style, "random" or "inherit" (the group template's).
+    #[serde(default = "inherit")]
+    pub progress: String,
     #[serde(flatten)]
     pub state: TimerState,
     /// The chime a finished timer rings with (Random already picked).
@@ -205,6 +227,8 @@ pub struct Template {
     pub sound: bool,
     /// A chime name, "random" or "inherit" (the global setting).
     pub chime: String,
+    /// A progress style, "random" or "inherit" (the global setting).
+    pub progress: String,
     pub auto_start: bool,
 }
 
@@ -217,6 +241,7 @@ impl Default for Template {
             repeat: false,
             sound: true,
             chime: inherit(),
+            progress: inherit(),
             auto_start: false,
         }
     }
@@ -250,6 +275,8 @@ pub struct Settings {
     pub sound: bool,
     /// A chime name or "random".
     pub chime: String,
+    /// A progress style or "random".
+    pub progress: String,
     pub notify: bool,
     pub reduce_motion: bool,
     /// Remembered window size for each view mode.
@@ -268,6 +295,7 @@ impl Default for Settings {
             smooth_ring: false,
             sound: true,
             chime: default_chime(),
+            progress: default_progress(),
             notify: true,
             reduce_motion: false,
             sizes: Default::default(),
@@ -398,15 +426,24 @@ impl State {
         if !valid_chime(&self.settings.chime, false) {
             self.settings.chime = default_chime();
         }
+        if !valid_progress(&self.settings.progress, false) {
+            self.settings.progress = default_progress();
+        }
         for g in &mut self.groups {
             g.template.duration_ms = clamp_duration(g.template.duration_ms);
             if !valid_chime(&g.template.chime, true) {
                 g.template.chime = inherit();
             }
+            if !valid_progress(&g.template.progress, true) {
+                g.template.progress = inherit();
+            }
             for t in &mut g.timers {
                 t.duration_ms = clamp_duration(t.duration_ms);
                 if !valid_chime(&t.chime, true) {
                     t.chime = inherit();
+                }
+                if !valid_progress(&t.progress, true) {
+                    t.progress = inherit();
                 }
                 if !t.ring.is_empty() && !CHIMES.contains(&t.ring.as_str()) {
                     t.ring = default_chime();
@@ -478,6 +515,7 @@ impl State {
         };
         let idx = self.add_timer(g, &label, tpl.duration_ms, tpl.animation, tpl.repeat, tpl.sound)?;
         self.groups[g].timers[idx].chime = tpl.chime;
+        self.groups[g].timers[idx].progress = tpl.progress;
         if tpl.auto_start {
             self.start(g, idx, now);
         }
@@ -506,6 +544,7 @@ impl State {
             repeat,
             sound,
             chime: inherit(),
+            progress: inherit(),
             state: TimerState::Idle,
             ring: String::new(),
             quiet: false,
@@ -577,6 +616,17 @@ impl State {
         match self.timer_mut(g, t) {
             Some(timer) if valid_chime(chime, true) => {
                 timer.chime = chime.to_owned();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Sets a timer's progress style (a style, "random" or "inherit").
+    pub fn set_timer_progress(&mut self, g: usize, t: usize, style: &str) -> bool {
+        match self.timer_mut(g, t) {
+            Some(timer) if valid_progress(style, true) => {
+                timer.progress = style.to_owned();
                 true
             }
             _ => false,
@@ -1109,5 +1159,23 @@ mod tests {
         assert!(matches!(s.groups[1].timers[0].state, TimerState::Running { .. }), "keeps running");
         assert_eq!(s.move_timer_to_group(1, 0, 1), None);
         assert_eq!(s.move_timer_to_group(1, 0, 9), None);
+    }
+
+    #[test]
+    fn progress_styles_are_validated() {
+        let mut s = state();
+        let a = s.add_from_template(0, 0).unwrap();
+        assert_eq!(s.groups[0].timers[a].progress, "inherit");
+        assert!(s.set_timer_progress(0, a, "electric"));
+        assert!(s.set_timer_progress(0, a, "random"));
+        assert!(!s.set_timer_progress(0, a, "nope"));
+        s.groups[0].template.progress = "flame".into();
+        let b = s.add_from_template(0, 0).unwrap();
+        assert_eq!(s.groups[0].timers[b].progress, "flame", "copied from the template");
+        s.settings.progress = "inherit".into();
+        s.groups[0].template.progress = "bogus".into();
+        s.normalize();
+        assert_eq!(s.settings.progress, "classic");
+        assert_eq!(s.groups[0].template.progress, "inherit");
     }
 }
