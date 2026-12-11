@@ -125,6 +125,8 @@ public:
     /// Development only (VAEMUR_CAPTURE): sends a mouse event to the window.
     /// kind: 0 press, 1 move, 2 release; button: 1 left, 2 right.
     Q_INVOKABLE void devPointer(QObject *window, int kind, qreal x, qreal y, int button);
+    /// Development only (VAEMUR_CAPTURE): scrolls the wheel at a point.
+    Q_INVOKABLE void devWheel(QObject *window, qreal x, qreal y, int deltaY);
     /// Hands running timers over to the lightweight background process.
     Q_INVOKABLE void enterBackground();
 };

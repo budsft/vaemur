@@ -22,6 +22,7 @@
 #include <QtDBus/QDBusServiceWatcher>
 #include <QtGui/QImage>
 #include <QtGui/QMouseEvent>
+#include <QtGui/QWheelEvent>
 #include <QtGui/QPointingDevice>
 #include <QtQuick/QQuickWindow>
 
@@ -441,6 +442,17 @@ void Native::devPointer(QObject *window, int kind, qreal x, qreal y, int button)
     QMouseEvent ev(type, pos, pos, win->mapToGlobal(pos), kind == 1 ? Qt::NoButton : b, held, Qt::NoModifier,
                    QPointingDevice::primaryPointingDevice());
     ev.setTimestamp(stamp);
+    QCoreApplication::sendEvent(win, &ev);
+}
+
+void Native::devWheel(QObject *window, qreal x, qreal y, int deltaY)
+{
+    auto *win = qobject_cast<QQuickWindow *>(window);
+    if (!win || devCapture().isEmpty())
+        return;
+    const QPointF pos(x, y);
+    QWheelEvent ev(pos, win->mapToGlobal(pos), QPoint(), QPoint(0, deltaY), Qt::NoButton, Qt::NoModifier,
+                   Qt::NoScrollPhase, false);
     QCoreApplication::sendEvent(win, &ev);
 }
 

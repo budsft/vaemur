@@ -34,6 +34,7 @@ QtObject {
             break
         }
         case "plus": App.addTime(App.currentGroup, +p[1], +p[2]); break
+        case "prog": App.setTimerProgress(App.currentGroup, +p[1], p[2]); break
         case "card": App.setTimerCard(App.currentGroup, +p[1], p[2]); break
         case "section": Ui.settingsSection = +p[1]; delay = 300; break
         case "resize": window.width = +p[1]; window.height = +p[2]; delay = 400; break
@@ -47,6 +48,7 @@ QtObject {
             Native.devPointer(window, 2, +p[1], +p[2], p[3] === "right" ? 2 : 1)
             delay = 120
             break
+        case "wheel": Native.devWheel(window, +p[1], +p[2], +p[3]); delay = 300; break
         case "press": Native.devPointer(window, 0, +p[1], +p[2], 1); delay = 60; break
         case "move": Native.devPointer(window, 1, +p[1], +p[2], 1); delay = 16; break
         case "release": Native.devPointer(window, 2, +p[1], +p[2], 1); delay = 120; break

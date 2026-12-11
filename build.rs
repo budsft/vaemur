@@ -58,10 +58,10 @@ fn main() {
     std::fs::create_dir_all(&shader_out).unwrap();
     let mut resources = QResource::new();
     println!("cargo::rerun-if-changed=shaders");
-    // Progress styles and card looks are bodies sharing their folder's
+    // Progress styles, card looks and shapes are bodies sharing their folder's
     // prelude.glsl: glue each to it, as shaders/<folder>-<name>.frag.
     let mut sources = sorted_files("shaders", "frag");
-    for family in ["progress", "card"] {
+    for family in ["progress", "card", "shape"] {
         let dir = format!("shaders/{family}");
         let prelude_path = Path::new(&dir).join("prelude.glsl");
         println!("cargo::rerun-if-changed={}", prelude_path.display());

@@ -3,8 +3,9 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
-// Tiles for every progress style, each a live dial. The selected one and the
-// hovered one animate; the rest show a still frame.
+// Tiles for every progress style, each a live dial, under two headings:
+// rings and shapes. The selected one and the hovered one animate; the rest
+// show a still frame.
 Flow {
     id: gallery
 
@@ -12,14 +13,39 @@ Flow {
     signal picked(string key)
     spacing: 8
 
-    readonly property var tiles: Util.progressStyles.concat([{ key: "random", name: "Random", hint: "An animated style, a different one each start" }])
+    readonly property var tiles: [{ header: "Rings" }]
+        .concat(Util.progressStyles.filter(s => !s.shape))
+        .concat([{ header: "Shapes" }], Util.progressStyles.filter(s => s.shape))
+        .concat([{ key: "random", name: "Random", hint: "Any ring or shape but Classic, a different one each start" }])
 
     Repeater {
         model: gallery.tiles
-        delegate: Rectangle {
-            id: tile
+        delegate: Item {
+            id: slot
             required property var modelData
             required property int index
+            readonly property bool header: !!modelData.header
+            // A heading takes a whole line of the flow.
+            width: header ? gallery.width : tile.width
+            height: header ? 28 : tile.height
+
+            Text {
+                visible: slot.header
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 4
+                text: slot.modelData.header || ""
+                color: Kirigami.Theme.disabledTextColor
+                font.pixelSize: 12
+                font.weight: Font.DemiBold
+                font.capitalization: Font.AllUppercase
+                font.letterSpacing: 0.6
+            }
+
+        Rectangle {
+            id: tile
+            visible: !slot.header
+            readonly property var modelData: slot.modelData
+            readonly property int index: slot.index
             readonly property bool selected: gallery.value === modelData.key
             readonly property bool random: modelData.key === "random"
             // Random previews a different style every couple of seconds.
@@ -49,7 +75,7 @@ Flow {
                 fraction: 0.72
                 running: tileHover.hovered || tile.selected
                 progressStyle: tile.random ? Util.progressStyles[1 + (tile.index + tile.shuffle) % (Util.progressStyles.length - 1)].key
-                                           : tile.modelData.key
+                                           : (tile.modelData.key || "classic")
                 Kirigami.Icon {
                     anchors.centerIn: parent
                     visible: tile.random
@@ -67,7 +93,7 @@ Flow {
                 width: parent.width - 8
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
-                text: tile.modelData.name
+                text: tile.modelData.name || ""
                 color: Kirigami.Theme.textColor
                 font.pixelSize: 11
                 font.weight: tile.selected ? Font.DemiBold : Font.Normal
@@ -81,10 +107,11 @@ Flow {
                 }
             }
             QQC2.ToolTip.visible: tileHover.hovered
-            QQC2.ToolTip.text: tile.modelData.hint
+            QQC2.ToolTip.text: tile.modelData.hint || ""
             QQC2.ToolTip.delay: 600
             Accessible.role: Accessible.RadioButton
-            Accessible.name: tile.modelData.name
+            Accessible.name: tile.modelData.name || ""
+        }
         }
     }
 }

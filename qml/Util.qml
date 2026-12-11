@@ -44,6 +44,8 @@ QtObject {
     ]
 
     // Keep in step with PROGRESS_STYLES in src/model.rs.
+    // Rings first, then shapes (whole other pictures of the time left;
+    // `below` puts the time under the picture instead of inside it).
     readonly property var progressStyles: [
         { key: "classic", name: "Classic", hint: "A clean, still ring" },
         { key: "electric", name: "Electric", hint: "Lightning crackles along the ring" },
@@ -53,8 +55,22 @@ QtObject {
         { key: "aurora", name: "Northern lights", hint: "Curtains of light drift up" },
         { key: "stardust", name: "Stardust", hint: "A river of twinkling stars" },
         { key: "heartbeat", name: "Heartbeat", hint: "A pulse runs with every beat" },
-        { key: "wave", name: "Wave", hint: "Liquid, rolling with waves" }
+        { key: "wave", name: "Wave", hint: "Liquid, rolling with waves" },
+        { key: "hourglass", name: "Hourglass", hint: "Sand pours from the top bulb into a pile", shape: true, below: true },
+        { key: "moon", name: "Moon", hint: "A moon waning from full to new", shape: true, below: true },
+        { key: "candle", name: "Candle", hint: "A candle burning down; out when time is up", shape: true, below: true },
+        { key: "potion", name: "Potion", hint: "A flask of glowing liquid running low", shape: true, below: true },
+        { key: "sunset", name: "Sunset", hint: "The sun crosses the sky into night", shape: true, below: true },
+        { key: "segments", name: "Segments", hint: "Sixty lights going dark one by one", shape: true },
+        { key: "disc", name: "Disc", hint: "A shrinking wedge, like a kitchen time-timer", shape: true, below: true }
     ]
+
+    function progressInfo(key) {
+        for (const s of progressStyles) if (s.key === key) return s
+        return progressStyles[0]
+    }
+    function progressIsShape(key) { return !!progressInfo(key).shape }
+    function progressTextBelow(key) { return !!progressInfo(key).below }
 
     // Keep in step with CARD_LOOKS in src/model.rs. Dark looks switch the
     // card to light text; moving ones animate while their timer runs.

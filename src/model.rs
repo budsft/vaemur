@@ -34,11 +34,13 @@ pub fn valid_chime(choice: &str, allow_inherit: bool) -> bool {
 // Progress styles
 // ---------------------------------------------------------------------------
 
-/// How a timer's ring looks while it counts down. "classic" is the static
-/// ring; the rest are animated shaders (qml/ProgressFx.qml). A style choice
-/// is one of these, "random", or (for templates and timers) "inherit".
-pub const PROGRESS_STYLES: [&str; 9] = [
+/// How a timer shows its progress. Rings: "classic" (the still ring) and
+/// animated ring shaders (qml/ProgressFx.qml). Shapes: whole other pictures
+/// of the time left (qml/ShapeFx.qml). A style choice is one of these,
+/// "random", or (for templates and timers) "inherit".
+pub const PROGRESS_STYLES: [&str; 16] = [
     "classic", "electric", "plasma", "flame", "neon", "aurora", "stardust", "heartbeat", "wave",
+    "hourglass", "moon", "candle", "potion", "sunset", "segments", "disc",
 ];
 
 fn default_progress() -> String {
@@ -1251,6 +1253,7 @@ mod tests {
         assert!(s.set_timer_progress(0, a, "electric"));
         assert!(s.set_timer_progress(0, a, "random"));
         assert!(!s.set_timer_progress(0, a, "nope"));
+        assert!(s.set_timer_progress(0, a, "hourglass"), "shapes are styles too");
         s.groups[0].template.progress = "flame".into();
         let b = s.add_from_template(0, 0).unwrap();
         assert_eq!(s.groups[0].timers[b].progress, "flame", "copied from the template");
