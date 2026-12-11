@@ -1,0 +1,51 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add a 5 s timer
+        2. Start it
+        3. ...
+  - type: input
+    id: version
+    attributes:
+      label: Vaemur version
+      description: Output of `vaemur --version`
+      placeholder: vaemur 0.2.0
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and how you installed it
+      placeholder: Arch Linux, release package
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Plasma and Qt versions
+      description: From System Settings › About this System, or `plasmashell --version` and `qtpaths6 --qt-version`
+      placeholder: Plasma 6.8, Qt 6.12
+  - type: dropdown
+    id: session
+    attributes:
+      label: Session
+      options: [Wayland, X11, Not sure]
+  - type: textarea
+    id: log
+    attributes:
+      label: Terminal output
+      description: Run `vaemur` from a terminal, reproduce the problem, and paste what it prints.
+      render: text

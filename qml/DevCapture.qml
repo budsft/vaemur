@@ -3,10 +3,13 @@ import io.github.budsft.vaemur
 
 // Development aid, loaded only when VAEMUR_CAPTURE is set:
 //   VAEMUR_CAPTURE="/out/dir|wait 500;add;toggle 0;frames start 12 100;quit"
-// Commands: wait ms · shot name · frames name count intervalMs · add ·
-// toggle row · group index · view name · set key value · open settings|
-// timer|template|group · close · click x y [right] · press x y · move x y ·
-// release x y · quit (x, y in window coordinates)
+// Commands: wait ms · shot name · frames name count intervalMs · log text ·
+// size · resize w h · add · custom ms · toggle row · reset row · plus row ms ·
+// edit row · routine row presetIndex · prog row style · card row look ·
+// group index · view name · focus row · set key value · open settings|timer|
+// template|group · section n · tab n · close · click x y [right] · press x y ·
+// move x y · release x y · wheel x y dy · hide · quit (x, y in window
+// coordinates)
 QtObject {
     id: cap
     property var window
@@ -72,6 +75,7 @@ QtObject {
         case "reset": App.reset(App.currentGroup, parseInt(p[1])); break
         case "group": App.currentGroup = parseInt(p[1]); break
         case "view": Ui.switchView(p[1]); delay = 300; break
+        case "focus": Ui.focusTimer(+p[1]); delay = 400; break
         case "set": Ui.setSetting(p[1], p[2]); break
         case "open":
             if (p[1] === "settings") Ui.openSettings()

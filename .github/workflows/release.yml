@@ -33,7 +33,9 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: v
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
@@ -73,11 +75,13 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends ca-certificates git devscripts equivs \
             build-essential lintian dbus procps
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install build dependencies
         run: mk-build-deps -i -r -t "apt-get -y -qq --no-install-recommends" debian/control
       # Only the crate downloads are cached: release builds start clean.
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-targets: false
       - name: Vendor crates
@@ -93,7 +97,7 @@ jobs:
           scripts/smoke.sh vaemur
       - name: Collect package
         run: mkdir -p dist && cp ../vaemur_*.deb dist/
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: deb-${{ matrix.arch }}
           path: dist/*.deb
@@ -110,7 +114,9 @@ jobs:
           pacman -Syu --noconfirm --needed git rust qt6-base qt6-declarative qt6-shadertools \
             qt6-svg qt6-wayland kirigami qqc2-breeze-style breeze-icons hicolor-icon-theme \
             namcap dbus procps-ng
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build package
         # makepkg won't run as root; the tarball from make-dist.sh sits next
         # to the PKGBUILD, so makepkg uses it instead of downloading.
@@ -125,7 +131,7 @@ jobs:
           pacman -U --noconfirm packaging/arch/vaemur-${{ needs.version.outputs.version }}-*.pkg.tar.zst
           vaemur --version
           scripts/smoke.sh vaemur
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: arch-x86_64
           path: packaging/arch/vaemur-${{ needs.version.outputs.version }}-*.pkg.tar.zst
@@ -138,9 +144,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write # to start the AUR workflow
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
@@ -173,3 +182,9 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
             --title "Vaemur ${{ needs.version.outputs.version }}" --notes-file notes.md
+      # A release made with the workflow token doesn't start other
+      # workflows by itself, so the AUR update is started here.
+      - name: Update the AUR package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run aur.yml -R "$GITHUB_REPOSITORY" -f tag="$GITHUB_REF_NAME"
