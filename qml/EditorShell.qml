@@ -112,9 +112,9 @@ Item {
         contentHeight: body.height
         clip: true
         // Breeze draws an as-needed scroll bar over the content; one that is
-        // always on gets its own lane instead.
-        QQC2.ScrollBar.vertical.policy: body.height > scroll.height + 1 ? QQC2.ScrollBar.AlwaysOn
-                                                                         : QQC2.ScrollBar.AlwaysOff
+        // "always on" gets its own lane instead, and Breeze still hides it
+        // when everything fits.
+        QQC2.ScrollBar.vertical.policy: QQC2.ScrollBar.AlwaysOn
 
         Item {
             id: body
