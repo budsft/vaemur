@@ -43,6 +43,40 @@ QtObject {
         { key: "constellation", name: "Constellation", hint: "Stars link into a ring" }
     ]
 
+    // Keep in step with CHIMES in src/model.rs.
+    readonly property var chimes: [
+        { key: "classic", name: "Classic", category: "Bells" },
+        { key: "softbell", name: "Soft bell", category: "Bells" },
+        { key: "crystal", name: "Crystal", category: "Bells" },
+        { key: "marimba", name: "Marimba", category: "Bells" },
+        { key: "bowl", name: "Singing bowl", category: "Bells" },
+        { key: "musicbox", name: "Music box", category: "Bells" },
+        { key: "windchime", name: "Wind chimes", category: "Bells" },
+        { key: "pulse", name: "Pulse", category: "Futuristic" },
+        { key: "holo", name: "Hologram", category: "Futuristic" },
+        { key: "starship", name: "Starship", category: "Futuristic" },
+        { key: "quantum", name: "Quantum", category: "Futuristic" },
+        { key: "neon", name: "Neon", category: "Cyberpunk" },
+        { key: "netrunner", name: "Netrunner", category: "Cyberpunk" },
+        { key: "overdrive", name: "Overdrive", category: "Cyberpunk" },
+        { key: "chrome", name: "Chrome", category: "Cyberpunk" },
+        { key: "glitch", name: "Glitch", category: "Cyberpunk" }
+    ]
+
+    function chimeName(key) {
+        if (key === "random") return "Random"
+        if (key === "inherit") return "Default"
+        for (const c of chimes) if (c.key === key) return c.name
+        return key
+    }
+
+    /// A concrete chime for a choice ("random" picks one).
+    function pickChime(key) {
+        if (key === "random" || key === "inherit" || !chimes.some(c => c.key === key))
+            return chimes[Math.floor(Math.random() * chimes.length)].key
+        return key
+    }
+
     readonly property var viewModes: [
         { key: "mini", name: "Mini", icon: "view-list-text" },
         { key: "compact", name: "Compact", icon: "view-list-details" },

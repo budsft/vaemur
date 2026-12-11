@@ -26,6 +26,7 @@ ColumnLayout {
             App.editGroup(index, n, icons.value, accents.value)
         App.setTemplate(index, tplLabel.text, tplDuration.valueMs, tplAnim.value,
                         tplRepeat.checked, tplSound.checked, tplAuto.checked)
+        App.setTemplateChime(index, tplChime.value)
         if (page.isNew)
             App.currentGroup = index
         page.done()
@@ -105,6 +106,13 @@ ColumnLayout {
             id: tplSound
             text: "Chime when done"
             checked: page.tpl.sound
+        }
+        ChimePicker {
+            id: tplChime
+            Kirigami.FormData.label: "Chime:"
+            Layout.fillWidth: true
+            enabled: tplSound.checked
+            value: page.tpl.chime || "inherit"
         }
     }
 

@@ -38,9 +38,9 @@ fn save(s: &State) {
     }
 }
 
-/// One line per finished timer: summary, body, sound (0/1), notify (0/1)
-/// and the id a "Dismiss" button acts on (-1 for a repeating timer, which
-/// keeps running), separated by tabs.
+/// One line per finished timer: summary, body, sound (0/1), notify (0/1),
+/// the id a "Dismiss" button acts on (-1 for a repeating timer, which keeps
+/// running) and the chime, separated by tabs.
 pub fn bg_process_due() -> Vec<String> {
     with_state(|s| {
         let (changed, finished) = s.process_due(now_ms());
@@ -53,12 +53,13 @@ pub fn bg_process_due() -> Vec<String> {
             .map(|f| {
                 let (summary, body) = finished_text(&f.label, &f.group, f.repeating);
                 format!(
-                    "{}\t{}\t{}\t{}\t{}",
+                    "{}\t{}\t{}\t{}\t{}\t{}",
                     clean(&summary),
                     clean(&body),
                     u8::from(f.sound && sound),
                     u8::from(notify),
-                    if f.repeating { -1 } else { i64::from(f.id) }
+                    if f.repeating { -1 } else { i64::from(f.id) },
+                    f.chime
                 )
             })
             .collect()
@@ -75,6 +76,10 @@ pub fn bg_running_count() -> i32 {
 
 pub fn bg_ringing_count() -> i32 {
     with_state(|s| s.ringing_count() as i32)
+}
+
+pub fn bg_ringing_chime() -> String {
+    with_state(|s| s.ringing_chime())
 }
 
 /// Dismisses one finished timer by id, or every finished timer when `id`

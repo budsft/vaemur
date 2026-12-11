@@ -37,15 +37,19 @@ public:
     /// Shows a desktop notification. With a timer id of 0 or more it also
     /// has a "Dismiss" button, which emits dismissRequested(timerId).
     Q_INVOKABLE void notify(const QString &summary, const QString &body, int timerId = -1);
-    /// Plays the chime twice (a repeating timer's round). The chime runs in
+    /// Plays a chime twice (a repeating timer's round). Chimes run in
     /// PipeWire's or PulseAudio's player, out of process, so no audio stack
     /// is ever loaded into Vaemur.
-    Q_INVOKABLE void playChime();
+    Q_INVOKABLE void playChime(const QString &chime);
+    /// Plays a chime once, cutting off the previous preview (pickers).
+    Q_INVOKABLE void previewChime(const QString &chime);
 
-    /// While ringing, the chime repeats until it is turned off (every
+    /// While ringing, `chime` repeats until ringing is turned off (every
     /// finished timer dismissed).
     bool ringing() const { return m_ringing; }
     void setRinging(bool ringing);
+    QString chime() const { return m_chime; }
+    void setChime(const QString &chime);
 
     bool trayVisible() const;
     void setTrayVisible(bool visible);
@@ -63,6 +67,7 @@ Q_SIGNALS:
     void activateRequested();
     void dismissRequested(int timerId);
     void ringingChanged();
+    void chimeChanged();
     void trayActivated();
     void trayVisibleChanged();
     void trayToolTipChanged();
@@ -83,6 +88,9 @@ private:
     /// for none).
     QHash<uint, int> m_notifications;
     QPointer<QProcess> m_chimeProc;
+    QPointer<QProcess> m_previewProc;
+    QString m_chime;
+    QString m_oneShotChime;
     QTimer m_chimeGap;
     int m_chimesLeft = 0;
     bool m_ringing = false;
@@ -100,6 +108,7 @@ class Native : public Integration
     Q_PROPERTY(bool trayVisible READ trayVisible WRITE setTrayVisible NOTIFY trayVisibleChanged)
     Q_PROPERTY(QString trayToolTip READ trayToolTip WRITE setTrayToolTip NOTIFY trayToolTipChanged)
     Q_PROPERTY(bool ringing READ ringing WRITE setRinging NOTIFY ringingChanged)
+    Q_PROPERTY(QString chime READ chime WRITE setChime NOTIFY chimeChanged)
 
 public:
     explicit Native(QObject *parent = nullptr);

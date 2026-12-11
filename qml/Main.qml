@@ -150,7 +150,7 @@ Window {
         function onNextDueMsChanged() { Native.armDue(App.nextDueMs) }
         function onRunningCountChanged() { quitCheck.restart() }
         function onRingingCountChanged() { quitCheck.restart() }
-        function onTimerFinished(timerId, group, label, sound, repeating) {
+        function onTimerFinished(timerId, group, label, sound, chime, repeating) {
             const name = label || "Timer"
             if (Ui.settings.notify)
                 Native.notify(repeating ? name + " — round done" : name + " is done",
@@ -159,7 +159,7 @@ Window {
             // A finished timer keeps ringing (Native.ringing below) until it
             // is dismissed; this covers a repeating round and the test button.
             if (sound)
-                Native.playChime()
+                Native.playChime(chime)
             root.recentFinish = true
             recentFinishReset.restart()
             Clock.refresh()
@@ -188,6 +188,12 @@ Window {
         target: Native
         property: "trayVisible"
         value: App.runningCount > 0 || App.ringingCount > 0
+    }
+    // The chime first: ringing starts playing it right away.
+    Binding {
+        target: Native
+        property: "chime"
+        value: App.ringingChime
     }
     Binding {
         target: Native

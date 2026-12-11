@@ -74,7 +74,7 @@ fn main() {
         );
     }
 
-    // Assets: logo, chime, group symbols.
+    // Assets: logo, chimes, group symbols.
     for file in ["assets/icons/vaemur.png", "assets/icons/tomado.png", "assets/chime.wav"] {
         resources = resources.file(file);
     }
@@ -82,6 +82,10 @@ fn main() {
         resources = resources.file(svg.to_string_lossy().to_string());
     }
     println!("cargo::rerun-if-changed=assets/group-icons");
+    for ogg in sorted_files("assets/sounds", "ogg") {
+        resources = resources.file(ogg.to_string_lossy().to_string());
+    }
+    println!("cargo::rerun-if-changed=assets/sounds");
 
     let builder = CxxQtBuilder::new_qml_module(
         QmlModule::new("io.github.budsft.vaemur").qml_files(qml),

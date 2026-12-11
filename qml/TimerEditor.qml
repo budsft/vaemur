@@ -19,11 +19,13 @@ ColumnLayout {
 
     function save(start) {
         const g = App.currentGroup
-        if (isNew) {
-            App.addCustomTimer(g, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked, start)
-        } else {
+        let r = row
+        if (isNew)
+            r = App.addCustomTimer(g, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked, start)
+        else
             App.editTimer(g, row, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked)
-        }
+        if (r >= 0)
+            App.setTimerChime(g, r, chime.value)
         page.done()
     }
 
@@ -68,6 +70,14 @@ ColumnLayout {
             Kirigami.FormData.label: "Sound:"
             text: "Chime when done"
             checked: page.existing ? page.existing.sound : page.tpl.sound
+        }
+        ChimePicker {
+            id: chime
+            Kirigami.FormData.label: "Chime:"
+            Layout.fillWidth: true
+            enabled: sound.checked
+            value: page.existing ? page.existing.chime : (page.tpl.chime || "inherit")
+            inheritsFrom: page.tpl.chime && page.tpl.chime !== "inherit" ? page.tpl.chime : Ui.settings.chime
         }
     }
 

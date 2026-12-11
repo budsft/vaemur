@@ -11,4 +11,4 @@ The group symbols in `assets/group-icons/` (general, cooking, baking, coffee, st
 
 Action icons (play, pause, settings, ...) are resolved at runtime from the user's installed Breeze icon theme; those assets are not copied into this repository. Breeze retains its own licenses.
 
-`chime.wav` is an original synthesized two-tone decaying bell (880/1320 Hz), distributed under MIT. It is played with the system's `pw-play` (or `paplay`), so Vaemur loads no audio libraries itself. Qt and CXX-Qt retain their respective licenses; Qt is dynamically linked.
+`chime.wav` ("Classic") is an original synthesized two-tone decaying bell (880/1320 Hz). The chimes in `assets/sounds/` (bells, futuristic and cyberpunk styles) are original sounds synthesized from scratch by `scripts/make-sounds.py` (additive and FM synthesis, filters, echo and sox reverb), with no samples or recordings. All are distributed under MIT. They are played with the system's `pw-play` (or `paplay`), so Vaemur loads no audio libraries itself. Qt and CXX-Qt retain their respective licenses; Qt is dynamically linked.

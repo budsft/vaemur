@@ -2,7 +2,8 @@
 //! plus the state functions its background mode calls back into.
 
 pub use crate::background::{
-    bg_dismiss, bg_featured, bg_next_due, bg_process_due, bg_ringing_count, bg_running_count,
+    bg_dismiss, bg_featured, bg_next_due, bg_process_due, bg_ringing_chime, bg_ringing_count,
+    bg_running_count,
 };
 
 #[cxx_qt::bridge]
@@ -24,13 +25,16 @@ pub mod ffi {
 
     extern "Rust" {
         /// Finishes due timers and saves; one
-        /// "summary\tbody\tsound\tnotify\tdismissId" line per finished timer.
+        /// "summary\tbody\tsound\tnotify\tdismissId\tchime" line per finished
+        /// timer.
         fn bg_process_due() -> Vec<String>;
         /// Earliest end time of a running timer (ms since epoch), or 0.
         fn bg_next_due() -> f64;
         fn bg_running_count() -> i32;
         /// Finished timers whose chime rings until dismissed.
         fn bg_ringing_count() -> i32;
+        /// The chime the ringing plays.
+        fn bg_ringing_chime() -> String;
         /// Dismisses a finished timer by id, or all of them when negative.
         fn bg_dismiss(id: i32);
         /// "label\tendMs" of the soonest running timer, or "".

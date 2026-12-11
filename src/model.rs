@@ -7,6 +7,30 @@ pub const SCHEMA_VERSION: u32 = 1;
 pub const MAX_DURATION_MS: i64 = 100 * 3_600_000 - 1000; // 99:59:59
 
 // ---------------------------------------------------------------------------
+// Chimes
+// ---------------------------------------------------------------------------
+
+/// The chimes in assets (classic is assets/chime.wav, the rest are
+/// assets/sounds/<name>.ogg). A chime choice is one of these, "random", or
+/// (for templates and timers) "inherit".
+pub const CHIMES: [&str; 16] = [
+    "classic", "softbell", "crystal", "marimba", "bowl", "musicbox", "windchime", "pulse", "holo",
+    "starship", "quantum", "neon", "netrunner", "overdrive", "chrome", "glitch",
+];
+
+fn default_chime() -> String {
+    "classic".into()
+}
+
+fn inherit() -> String {
+    "inherit".into()
+}
+
+pub fn valid_chime(choice: &str, allow_inherit: bool) -> bool {
+    choice == "random" || (allow_inherit && choice == "inherit") || CHIMES.contains(&choice)
+}
+
+// ---------------------------------------------------------------------------
 // Animations
 // ---------------------------------------------------------------------------
 
@@ -138,8 +162,14 @@ pub struct Timer {
     pub repeat: bool,
     #[serde(default = "default_true")]
     pub sound: bool,
+    /// A chime name, "random" or "inherit" (the group template's).
+    #[serde(default = "inherit")]
+    pub chime: String,
     #[serde(flatten)]
     pub state: TimerState,
+    /// The chime a finished timer rings with (Random already picked).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ring: String,
     /// A finished timer that should not ring: it ran out while Vaemur was
     /// not running at all, so the chime would come hours late.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -173,6 +203,8 @@ pub struct Template {
     pub animation: AnimChoice,
     pub repeat: bool,
     pub sound: bool,
+    /// A chime name, "random" or "inherit" (the global setting).
+    pub chime: String,
     pub auto_start: bool,
 }
 
@@ -184,6 +216,7 @@ impl Default for Template {
             animation: AnimChoice::Inherit,
             repeat: false,
             sound: true,
+            chime: inherit(),
             auto_start: false,
         }
     }
@@ -215,6 +248,8 @@ pub struct Settings {
     pub keep_above_mini: bool,
     pub smooth_ring: bool,
     pub sound: bool,
+    /// A chime name or "random".
+    pub chime: String,
     pub notify: bool,
     pub reduce_motion: bool,
     /// Remembered window size for each view mode.
@@ -232,6 +267,7 @@ impl Default for Settings {
             keep_above_mini: true,
             smooth_ring: false,
             sound: true,
+            chime: default_chime(),
             notify: true,
             reduce_motion: false,
             sizes: Default::default(),
@@ -246,6 +282,8 @@ pub struct Finished {
     pub group: String,
     pub label: String,
     pub sound: bool,
+    /// The chime to play (resolved, never "random" or "inherit").
+    pub chime: String,
     pub repeating: bool,
 }
 
@@ -262,6 +300,8 @@ pub struct State {
     rng: u64,
     #[serde(skip)]
     last_random: Option<AnimKind>,
+    #[serde(skip)]
+    last_chime: Option<&'static str>,
 }
 
 fn default_true() -> bool {
@@ -286,6 +326,7 @@ impl Default for State {
             groups: Vec::new(),
             rng: seed(),
             last_random: None,
+            last_chime: None,
         };
         for (name, icon, accent, minutes) in [
             ("General", "general", "#8b5cf6", 5),
@@ -354,10 +395,22 @@ impl State {
         if self.settings.animation == AnimChoice::Inherit {
             self.settings.animation = AnimChoice::Random;
         }
+        if !valid_chime(&self.settings.chime, false) {
+            self.settings.chime = default_chime();
+        }
         for g in &mut self.groups {
             g.template.duration_ms = clamp_duration(g.template.duration_ms);
+            if !valid_chime(&g.template.chime, true) {
+                g.template.chime = inherit();
+            }
             for t in &mut g.timers {
                 t.duration_ms = clamp_duration(t.duration_ms);
+                if !valid_chime(&t.chime, true) {
+                    t.chime = inherit();
+                }
+                if !t.ring.is_empty() && !CHIMES.contains(&t.ring.as_str()) {
+                    t.ring = default_chime();
+                }
             }
         }
     }
@@ -424,6 +477,7 @@ impl State {
             tpl.label.trim().to_owned()
         };
         let idx = self.add_timer(g, &label, tpl.duration_ms, tpl.animation, tpl.repeat, tpl.sound)?;
+        self.groups[g].timers[idx].chime = tpl.chime;
         if tpl.auto_start {
             self.start(g, idx, now);
         }
@@ -451,7 +505,9 @@ impl State {
             animation,
             repeat,
             sound,
+            chime: inherit(),
             state: TimerState::Idle,
+            ring: String::new(),
             quiet: false,
             start_serial: 0,
             last_anim: None,
@@ -490,6 +546,36 @@ impl State {
             }
             _ => false,
         }
+    }
+
+    /// Sets a timer's chime choice (a name, "random" or "inherit").
+    pub fn set_timer_chime(&mut self, g: usize, t: usize, chime: &str) -> bool {
+        match self.timer_mut(g, t) {
+            Some(timer) if valid_chime(chime, true) => {
+                timer.chime = chime.to_owned();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Which chime a timer plays, after resolving Inherit and Random.
+    pub fn resolve_chime(&mut self, g: usize, t: usize) -> String {
+        let mut choice = self.timer(g, t).map(|t| t.chime.clone()).unwrap_or_default();
+        if choice == "inherit" {
+            choice = self.groups[g].template.chime.clone();
+        }
+        if choice == "inherit" {
+            choice = self.settings.chime.clone();
+        }
+        if let Some(name) = CHIMES.iter().find(|c| **c == choice) {
+            return (*name).to_owned();
+        }
+        // Random (or anything unknown).
+        let pool: Vec<&'static str> = CHIMES.iter().copied().filter(|c| Some(*c) != self.last_chime).collect();
+        let name = pool[(self.next_rand() % pool.len() as u64) as usize];
+        self.last_chime = Some(name);
+        name.to_owned()
     }
 
     /// Which animation a timer should play, after resolving Inherit and Random.
@@ -639,8 +725,15 @@ impl State {
                     group: group.name.clone(),
                     label: timer.label.clone(),
                     sound: timer.sound,
+                    chime: String::new(),
                     repeating: timer.repeat,
                 });
+            }
+        }
+        for (f, &(g, t)) in finished.iter_mut().zip(&changed) {
+            f.chime = self.resolve_chime(g, t);
+            if !f.repeating {
+                self.groups[g].timers[t].ring = f.chime.clone();
             }
         }
         (changed, finished)
@@ -688,6 +781,25 @@ impl State {
             }
         }
         changed
+    }
+
+    /// The chime to ring with: the most recently finished ringing timer's.
+    /// Empty when nothing rings.
+    pub fn ringing_chime(&self) -> String {
+        if !self.settings.sound {
+            return String::new();
+        }
+        self.groups
+            .iter()
+            .flat_map(|g| &g.timers)
+            .filter(|t| t.sound && !t.quiet)
+            .filter_map(|t| match t.state {
+                TimerState::Finished { at_ms } => Some((at_ms, t)),
+                _ => None,
+            })
+            .max_by_key(|(at, _)| *at)
+            .map(|(_, t)| if t.ring.is_empty() { default_chime() } else { t.ring.clone() })
+            .unwrap_or_default()
     }
 
     pub fn count_state(&self, code: i32) -> usize {
@@ -911,5 +1023,45 @@ mod tests {
         assert_eq!(s.find(id), Some((0, a)));
         assert_eq!(s.dismiss_all(), vec![(0, a), (0, b)]);
         assert_eq!(s.ringing_count(), 0);
+    }
+
+    #[test]
+    fn chimes_resolve_through_template_and_settings() {
+        let mut s = state();
+        s.settings.chime = "neon".into();
+        let a = s.add_from_template(0, 0).unwrap();
+        assert_eq!(s.resolve_chime(0, a), "neon", "inherits the global chime");
+        s.groups[0].template.chime = "bowl".into();
+        assert_eq!(s.resolve_chime(0, a), "bowl", "then the template's");
+        assert!(s.set_timer_chime(0, a, "glitch"));
+        assert_eq!(s.resolve_chime(0, a), "glitch", "then the timer's own");
+        assert!(!s.set_timer_chime(0, a, "nope"));
+
+        s.set_timer_chime(0, a, "random");
+        let mut last = String::new();
+        for _ in 0..50 {
+            let c = s.resolve_chime(0, a);
+            assert!(CHIMES.contains(&c.as_str()));
+            assert_ne!(c, last, "random never repeats back to back");
+            last = c;
+        }
+
+        // The latest finished timer's chime rings.
+        let b = s.add_from_template(0, 0).unwrap();
+        s.set_timer_chime(0, a, "crystal");
+        s.set_timer_chime(0, b, "pulse");
+        s.start(0, a, 0);
+        s.start(0, b, 1000);
+        assert_eq!(s.ringing_chime(), "");
+        s.process_due(20 * 60_000);
+        assert_eq!(s.ringing_chime(), "pulse");
+        s.dismiss(0, b);
+        assert_eq!(s.ringing_chime(), "crystal");
+
+        s.settings.chime = "bogus".into();
+        s.groups[0].template.chime = "bogus".into();
+        s.normalize();
+        assert_eq!(s.settings.chime, "classic");
+        assert_eq!(s.groups[0].template.chime, "inherit");
     }
 }

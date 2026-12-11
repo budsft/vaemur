@@ -41,6 +41,8 @@ pub mod qobject {
         #[qproperty(i32, active_count, cxx_name = "activeCount", READ, NOTIFY)]
         /// Finished timers whose chime rings until they are dismissed.
         #[qproperty(i32, ringing_count, cxx_name = "ringingCount", READ, NOTIFY)]
+        /// The chime the ringing plays (empty when nothing rings).
+        #[qproperty(QString, ringing_chime, cxx_name = "ringingChime", READ, NOTIFY)]
         type App = super::AppRust;
     }
 
@@ -102,6 +104,7 @@ pub mod qobject {
             group: QString,
             label: QString,
             sound: bool,
+            chime: QString,
             repeating: bool,
         );
 
@@ -124,6 +127,13 @@ pub mod qobject {
             sound: bool,
             auto_start: bool,
         );
+
+        /// Sets the template's chime: a name, "random" or "inherit".
+        #[qinvokable]
+        fn set_template_chime(self: Pin<&mut App>, group: i32, chime: &QString);
+        /// Sets a timer's chime: a name, "random" or "inherit".
+        #[qinvokable]
+        fn set_timer_chime(self: Pin<&mut App>, group: i32, row: i32, chime: &QString);
 
         /// Adds a timer to `group` from its template; returns the row.
         #[qinvokable]
@@ -210,6 +220,7 @@ pub struct AppRust {
     running_count: i32,
     active_count: i32,
     ringing_count: i32,
+    ringing_chime: QString,
     state: State,
     path: PathBuf,
 }
@@ -225,6 +236,7 @@ impl Default for AppRust {
             running_count: 0,
             active_count: 0,
             ringing_count: 0,
+            ringing_chime: QString::default(),
             state: State::default(),
             path: store::default_path(),
         }
@@ -415,6 +427,7 @@ impl qobject::App {
         let running = state.count_state(1) as i32;
         let active = (state.count_state(1) + state.count_state(2) + state.count_state(3)) as i32;
         let ringing = state.ringing_count() as i32;
+        let ringing_chime = qs(&state.ringing_chime());
         let settings_json = settings_too
             .then(|| qs(&serde_json::to_string(&state.settings).unwrap_or_default()));
         let current = state.current_group as i32;
@@ -426,6 +439,7 @@ impl qobject::App {
         let running_changed = rust.running_count != running;
         let active_changed = rust.active_count != active;
         let ringing_changed = rust.ringing_count != ringing;
+        let chime_changed = rust.ringing_chime != ringing_chime;
         let current_changed = rust.current_group != current;
         let settings_changed = settings_json
             .as_ref()
@@ -436,6 +450,7 @@ impl qobject::App {
         rust.running_count = running;
         rust.active_count = active;
         rust.ringing_count = ringing;
+        rust.ringing_chime = ringing_chime;
         rust.current_group = current;
         if let Some(s) = settings_json {
             rust.settings_json = s;
@@ -455,6 +470,9 @@ impl qobject::App {
         }
         if active_changed {
             self.as_mut().active_count_changed();
+        }
+        if chime_changed {
+            self.as_mut().ringing_chime_changed();
         }
         if ringing_changed {
             self.as_mut().ringing_count_changed();
@@ -563,6 +581,27 @@ impl qobject::App {
         }
         self.as_mut().refresh(false);
         self.persist();
+    }
+
+    pub fn set_template_chime(mut self: Pin<&mut Self>, group: i32, chime: &QString) {
+        let chime = chime.to_string();
+        if !crate::model::valid_chime(&chime, true) {
+            return;
+        }
+        {
+            let mut rust = self.as_mut().rust_mut();
+            let Some(g) = rust.state.groups.get_mut(idx(group)) else {
+                return;
+            };
+            g.template.chime = chime;
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    pub fn set_timer_chime(self: Pin<&mut Self>, group: i32, row: i32, chime: &QString) {
+        let chime = chime.to_string();
+        self.timer_action(group, row, |s, g, t, _| s.set_timer_chime(g, t, &chime));
     }
 
     // -- timers -------------------------------------------------------------
@@ -757,6 +796,7 @@ impl qobject::App {
                 "keep_above_mini" => s.keep_above_mini = truthy,
                 "smooth_ring" => s.smooth_ring = truthy,
                 "sound" => s.sound = truthy,
+                "chime" if crate::model::valid_chime(&value, false) => s.chime = value,
                 "notify" => s.notify = truthy,
                 "reduce_motion" => s.reduce_motion = truthy,
                 _ => {
@@ -793,6 +833,7 @@ impl qobject::App {
                 "animation": t.animation.name(),
                 "repeat": t.repeat,
                 "sound": t.sound,
+                "chime": t.chime,
                 "state": t.state.code(),
             })
             .to_string()),
@@ -822,6 +863,7 @@ impl qobject::App {
                 qs(&f.group),
                 qs(&f.label),
                 f.sound && global_sound,
+                qs(&f.chime),
                 f.repeating,
             );
         }

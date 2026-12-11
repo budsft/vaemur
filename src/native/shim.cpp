@@ -6,6 +6,7 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QLocale>
 #include <QtCore/QProcess>
 #include <QtCore/QSocketNotifier>
@@ -35,9 +36,54 @@ namespace {
 const QString kService = QStringLiteral("io.github.budsft.vaemur");
 const QString kAppIcon = QStringLiteral("io.github.budsft.vaemur");
 const QString kLogo = QStringLiteral(":/qt/qml/io/github/budsft/vaemur/assets/icons/vaemur.png");
-const QString kChime = QStringLiteral(":/qt/qml/io/github/budsft/vaemur/assets/chime.wav");
+const QString kAssets = QStringLiteral(":/qt/qml/io/github/budsft/vaemur/assets/");
 QString g_startView;
 bool g_ownsService = false;
+
+// The resource for a chime name: "classic" is the original WAV, the rest
+// are Ogg Vorbis files made by scripts/make-sounds.py.
+QString chimeResource(const QString &name)
+{
+    if (!name.isEmpty() && name != QLatin1String("classic")) {
+        const QString ogg = kAssets + QStringLiteral("sounds/") + name + QStringLiteral(".ogg");
+        if (QFile::exists(ogg))
+            return ogg;
+    }
+    return kAssets + QStringLiteral("chime.wav");
+}
+
+// Players run as separate processes and cannot read Qt resources: copy the
+// chime to the runtime dir once (again if a new build changed it).
+QString chimeFile(const QString &name)
+{
+    const QString res = chimeResource(name);
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    const QString file = QDir(dir.isEmpty() ? QDir::tempPath() : dir)
+                             .filePath(QStringLiteral("vaemur-") + QFileInfo(res).fileName());
+    if (QFileInfo(file).size() != QFileInfo(res).size()) {
+        QFile::remove(file);
+        QFile::copy(res, file);
+        QFile::setPermissions(file, QFile::ReadOwner | QFile::WriteOwner);
+    }
+    return file;
+}
+
+// Starts the first available player on `name`'s chime. Returns null when
+// there is none.
+QProcess *startChime(QObject *parent, const QString &name)
+{
+    for (const char *player : {"pw-play", "paplay", "aplay"}) {
+        const QString exe = QStandardPaths::findExecutable(QString::fromLatin1(player));
+        if (exe.isEmpty())
+            continue;
+        // aplay knows only WAV.
+        const bool wavOnly = qstrcmp(player, "aplay") == 0;
+        auto *proc = new QProcess(parent);
+        proc->start(exe, {chimeFile(wavOnly ? QStringLiteral("classic") : name)});
+        return proc;
+    }
+    return nullptr;
+}
 
 QString fromRust(const rust::String &s)
 {
@@ -122,9 +168,10 @@ void Integration::notify(const QString &summary, const QString &body, int timerI
     });
 }
 
-void Integration::playChime()
+void Integration::playChime(const QString &chime)
 {
     m_chimesLeft = 2;
+    m_oneShotChime = chime;
     if (!m_chimeProc && !m_chimeGap.isActive())
         playChimeOnce();
 }
@@ -143,6 +190,31 @@ void Integration::setRinging(bool ringing)
     Q_EMIT ringingChanged();
 }
 
+void Integration::setChime(const QString &chime)
+{
+    if (m_chime == chime)
+        return;
+    m_chime = chime;
+    Q_EMIT chimeChanged();
+}
+
+void Integration::previewChime(const QString &chime)
+{
+    if (m_previewProc) {
+        m_previewProc->kill();
+        m_previewProc->waitForFinished(200);
+    }
+    QProcess *proc = startChime(this, chime);
+    if (!proc)
+        return;
+    m_previewProc = proc;
+    connect(proc, &QProcess::finished, proc, &QObject::deleteLater);
+    connect(proc, &QProcess::errorOccurred, proc, [proc](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart)
+            proc->deleteLater();
+    });
+}
+
 void Integration::stopChime()
 {
     m_chimesLeft = 0;
@@ -157,37 +229,26 @@ void Integration::playChimeOnce()
 {
     if (!m_ringing && m_chimesLeft-- <= 0)
         return;
-    const QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-    const QString file = QDir(dir.isEmpty() ? QDir::tempPath() : dir).filePath(QStringLiteral("vaemur-chime.wav"));
-    if (!QFile::exists(file)) {
-        QFile::copy(kChime, file);
-        QFile::setPermissions(file, QFile::ReadOwner | QFile::WriteOwner);
-    }
-    for (const char *player : {"pw-play", "paplay", "aplay"}) {
-        const QString exe = QStandardPaths::findExecutable(QString::fromLatin1(player));
-        if (exe.isEmpty())
-            continue;
-        auto *proc = new QProcess(this);
-        m_chimeProc = proc;
-        connect(proc, &QProcess::finished, this, [this, proc](int, QProcess::ExitStatus status) {
-            proc->deleteLater();
-            m_chimeProc = nullptr;
-            if (status != QProcess::NormalExit)
-                return; // stopped on purpose
-            if (m_ringing)
-                m_chimeGap.start(900); // a breath between rings
-            else
-                playChimeOnce();
-        });
-        connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError error) {
-            if (error != QProcess::FailedToStart)
-                return; // finished() follows and cleans up
-            proc->deleteLater();
-            m_chimeProc = nullptr;
-        });
-        proc->start(exe, {file});
+    QProcess *proc = startChime(this, m_ringing ? m_chime : m_oneShotChime);
+    if (!proc)
         return;
-    }
+    m_chimeProc = proc;
+    connect(proc, &QProcess::finished, this, [this, proc](int, QProcess::ExitStatus status) {
+        proc->deleteLater();
+        m_chimeProc = nullptr;
+        if (status != QProcess::NormalExit)
+            return; // stopped on purpose
+        if (m_ringing)
+            m_chimeGap.start(900); // a breath between rings
+        else
+            playChimeOnce();
+    });
+    connect(proc, &QProcess::errorOccurred, this, [this, proc](QProcess::ProcessError error) {
+        if (error != QProcess::FailedToStart)
+            return; // finished() follows and cleans up
+        proc->deleteLater();
+        m_chimeProc = nullptr;
+    });
 }
 
 void Integration::onActivationToken(uint id, const QString &token)
@@ -403,18 +464,19 @@ Background::Background(QObject *parent)
 void Background::processDue()
 {
     const rust::Vec<rust::String> finished = bg_process_due();
-    bool chime = false;
+    QString chime;
     for (const rust::String &line : finished) {
-        // summary \t body \t sound \t notify \t dismissId
+        // summary \t body \t sound \t notify \t dismissId \t chime
         const QStringList parts = fromRust(line).split(QLatin1Char('\t'));
-        if (parts.size() < 5)
+        if (parts.size() < 6)
             continue;
         if (parts[3] == QLatin1String("1"))
             notify(parts[0], parts[1], parts[4].toInt());
-        chime = chime || parts[2] == QLatin1String("1");
+        if (parts[2] == QLatin1String("1"))
+            chime = parts[5];
     }
-    if (chime)
-        playChime(); // a repeating round; a finish rings below
+    if (!chime.isEmpty())
+        playChime(chime); // a repeating round; a finish rings below
     armDue(bg_next_due());
     update(!finished.empty());
 }
@@ -422,6 +484,7 @@ void Background::processDue()
 void Background::update(bool justFinished)
 {
     const int ringing = bg_ringing_count();
+    setChime(fromRust(bg_ringing_chime()));
     setRinging(ringing > 0);
     const int running = bg_running_count();
     const QStringList featured = fromRust(bg_featured()).split(QLatin1Char('\t'));

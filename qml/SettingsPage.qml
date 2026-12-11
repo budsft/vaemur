@@ -112,8 +112,16 @@ ColumnLayout {
                 text: "Test"
                 icon.name: "media-playback-start"
                 flat: true
-                onClicked: App.timerFinished(-1, Ui.group.name, "Test", true, false)
+                onClicked: App.timerFinished(-1, Ui.group.name, "Test", true, Util.pickChime(page.s.chime), false)
             }
+        }
+        ChimePicker {
+            Kirigami.FormData.label: "Chime:"
+            Layout.preferredWidth: 260
+            enabled: page.s.sound
+            allowInherit: false
+            value: page.s.chime || "classic"
+            onValueChanged: if (value !== page.s.chime) Ui.setSetting("chime", value)
         }
         QQC2.Switch {
             Kirigami.FormData.label: "Notification:"
