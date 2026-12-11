@@ -19,7 +19,36 @@
     </ul>
   </description>
   <launchable type="desktop-id">io.github.budsft.vaemur.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Timers as an hourglass, a neon ring, a breathing orb, the moon and more, on animated card looks</caption>
+      <image>https://raw.githubusercontent.com/budsft/vaemur/main/data/screenshots/main.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The same timers with a dark color scheme</caption>
+      <image>https://raw.githubusercontent.com/budsft/vaemur/main/data/screenshots/main-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A breathing routine in the focus view, with the Breath orb</caption>
+      <image>https://raw.githubusercontent.com/budsft/vaemur/main/data/screenshots/focus-breath.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The compact view with the group sidebar</caption>
+      <image>https://raw.githubusercontent.com/budsft/vaemur/main/data/screenshots/compact.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Editing a routine: named steps, rounds and a soft cue at each step</caption>
+      <image>https://raw.githubusercontent.com/budsft/vaemur/main/data/screenshots/routine-editor.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Choosing a progress style: animated rings and shapes</caption>
+      <image>https://raw.githubusercontent.com/budsft/vaemur/main/data/screenshots/progress-styles.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/budsft/vaemur</url>
+  <url type="bugtracker">https://github.com/budsft/vaemur/issues</url>
+  <url type="vcs-browser">https://github.com/budsft/vaemur</url>
+  <url type="contribute">https://github.com/budsft/vaemur/blob/main/CONTRIBUTING.md</url>
   <developer id="io.github.budsft">
     <name>budsft</name>
   </developer>

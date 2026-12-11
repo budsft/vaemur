@@ -5,6 +5,11 @@
 
 A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigami.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="data/screenshots/main-dark.png">
+  <img alt="Vaemur's main window: timers shown as an hourglass, a neon ring, a breathing orb, a potion, the moon, a sunset and a blueprint ring, on glass, night-sky, silk, bokeh, topography and blueprint cards" src="data/screenshots/main.png" width="760">
+</picture>
+
 - **Timer groups.** Keep timers in groups such as General, Cooking, Study or Work, each with its own icon and color. Add, rename, reorder and delete groups from the chips at the top.
 - **Templates.** Every group has a timer template: name, duration, start animation, repeat, chime, and "start right away". The **+** button opens a new timer filled in from it; right-click or hold **+** to edit the template itself. `N` adds a template timer straight away. Right-click a group tab to edit the group (name, icon, color) or its template.
 - **Quick durations.** The duration wheels have −/+ 1 min and 10 s buttons beside them (hold to repeat) and one-tap presets underneath, seconds included. Edit the presets in **Settings › Presets**, or keep the time shown with the editor's **+ Keep** chip.
@@ -18,6 +23,17 @@ A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigam
 - **Views and sizes.** Mini (a small pill showing the soonest timer, optionally kept above other windows), Compact (a narrow list), Regular (a card grid) and Focus (one big timer). Timers come in small, medium and large.
 - **Frameless window.** Rounded corners and no title bar. The close button appears when you hover the top-right corner, and a drag pill appears along the top edge. Showing in the taskbar is optional.
 - **Accurate and light.** Timers finish exactly on the wall clock, even across suspend, with a desktop notification and a chime that keeps ringing until you dismiss the timer (in the app, or with the notification's **Dismiss** button; its **+1 min** and **+5 min** buttons snooze it instead). Closing the window hands running timers to a tiny background process with a tray icon. Opening Vaemur again brings the window back.
+
+## Screenshots
+
+| | |
+|:-:|:-:|
+| <img alt="Focus view of a Box breathing routine: a glowing orb, 0:03, Inhale 2/6" src="data/screenshots/focus-breath.png" width="300"> | <img alt="Compact view with the group sidebar: eight timers as rows with their shapes and card looks" src="data/screenshots/compact.png" width="330"> |
+| **Focus** on one timer, here a breathing routine with the Breath orb | **Compact** rows with the group sidebar |
+| <img alt="The timer editor's Timer tab with a routine of four steps: Inhale, Hold, Exhale, Hold, four seconds each, six rounds" src="data/screenshots/routine-editor.png" width="380"> | <img alt="Settings, Progress style: the shapes Hourglass, Moon, Candle, Potion, Sunset, Segments, Disc, Breath and Random" src="data/screenshots/progress-styles.png" width="380"> |
+| **Routines**: named steps for any number of rounds | **Progress styles**: animated rings and shapes |
+
+`scripts/screenshots.sh` retakes these from a staged set of timers.
 
 ## Compared with KClock
 
@@ -104,10 +120,15 @@ src/background.rs   state access for the window-less background mode
 src/native/         C++ shim: single instance, notifications, tray, timerfd, KWin, background mode
 qml/                the UI; Anim*.qml are the start animations
 shaders/            fragment shaders for the rings, shapes and card looks (baked with qsb at build time)
-scripts/            packaging, benchmark, smoke test
+scripts/            packaging, benchmark, smoke test, screenshots
+data/               desktop entry, metainfo, man page, screenshots
 .github/workflows/  CI and releases
 assets/             logo, group icons, chime
 ```
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security issues privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## License
 
