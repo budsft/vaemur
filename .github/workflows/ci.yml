@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  arch:
+    name: Lint, test and smoke (Arch, latest Qt)
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm --needed git rust qt6-base qt6-declarative qt6-shadertools \
+            qt6-svg qt6-wayland kirigami qqc2-breeze-style breeze-icons \
+            appstream desktop-file-utils dbus procps-ng
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --release --locked --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --release --locked
+      - name: Build
+        run: cargo build --release --locked
+      - name: Validate metadata
+        run: |
+          appstreamcli validate --no-net data/io.github.budsft.vaemur.metainfo.xml
+          desktop-file-validate data/io.github.budsft.vaemur.desktop
+      - name: Smoke test
+        run: scripts/smoke.sh target/release/vaemur
+
+  debian:
+    name: Debian package (trixie, Qt 6.8)
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git devscripts equivs \
+            build-essential lintian dbus procps
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: mk-build-deps -i -r -t "apt-get -y -qq --no-install-recommends" debian/control
+      - uses: Swatinem/rust-cache@v2
+      - name: Vendor crates
+        run: scripts/vendor.sh
+      - name: Build package
+        # -nc keeps the cached target/ instead of cleaning it first.
+        run: dpkg-buildpackage -us -uc -b -nc
+      - name: Lintian
+        run: lintian --no-tag-display-limit --fail-on error ../vaemur_*.deb
+      - name: Install and smoke test
+        run: |
+          apt-get install -y -qq ../vaemur_*.deb
+          vaemur --version
+          scripts/smoke.sh vaemur
+      - name: Collect package
+        run: mkdir -p dist && cp ../vaemur_*.deb dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vaemur-deb
+          path: dist/*.deb
+          if-no-files-found: error

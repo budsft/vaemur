@@ -62,7 +62,11 @@ pub fn bg_process_due() -> Vec<String> {
                     clean(&body),
                     u8::from(audible),
                     u8::from(notify && f.step.is_none()),
-                    if f.repeating || f.step.is_some() { -1 } else { i64::from(f.id) },
+                    if f.repeating || f.step.is_some() {
+                        -1
+                    } else {
+                        i64::from(f.id)
+                    },
                     f.chime,
                     step
                 )
@@ -134,7 +138,10 @@ mod tests {
 
     #[test]
     fn notification_text() {
-        assert_eq!(finished_text("Pasta", "Cooking", false), ("Pasta is done".into(), "Cooking".into()));
+        assert_eq!(
+            finished_text("Pasta", "Cooking", false),
+            ("Pasta is done".into(), "Cooking".into())
+        );
         assert_eq!(
             finished_text("", "Work", true),
             ("Timer — round done".into(), "Work · next round started".into())

@@ -14,8 +14,22 @@ pub const MAX_DURATION_MS: i64 = 100 * 3_600_000 - 1000; // 99:59:59
 /// assets/sounds/<name>.ogg). A chime choice is one of these, "random", or
 /// (for templates and timers) "inherit".
 pub const CHIMES: [&str; 16] = [
-    "classic", "softbell", "crystal", "marimba", "bowl", "musicbox", "windchime", "pulse", "holo",
-    "starship", "quantum", "neon", "netrunner", "overdrive", "chrome", "glitch",
+    "classic",
+    "softbell",
+    "crystal",
+    "marimba",
+    "bowl",
+    "musicbox",
+    "windchime",
+    "pulse",
+    "holo",
+    "starship",
+    "quantum",
+    "neon",
+    "netrunner",
+    "overdrive",
+    "chrome",
+    "glitch",
 ];
 
 fn default_chime() -> String {
@@ -39,8 +53,23 @@ pub fn valid_chime(choice: &str, allow_inherit: bool) -> bool {
 /// of the time left (qml/ShapeFx.qml). A style choice is one of these,
 /// "random", or (for templates and timers) "inherit".
 pub const PROGRESS_STYLES: [&str; 17] = [
-    "classic", "electric", "plasma", "flame", "neon", "aurora", "stardust", "heartbeat", "wave",
-    "hourglass", "moon", "candle", "potion", "sunset", "segments", "disc", "breath",
+    "classic",
+    "electric",
+    "plasma",
+    "flame",
+    "neon",
+    "aurora",
+    "stardust",
+    "heartbeat",
+    "wave",
+    "hourglass",
+    "moon",
+    "candle",
+    "potion",
+    "sunset",
+    "segments",
+    "disc",
+    "breath",
 ];
 
 fn default_progress() -> String {
@@ -59,7 +88,15 @@ pub fn valid_progress(choice: &str, allow_inherit: bool) -> bool {
 /// flat card; the rest are shaders (qml/CardFx.qml). A look choice is one of
 /// these, "random", or (for templates and timers) "inherit".
 pub const CARD_LOOKS: [&str; 9] = [
-    "plain", "glass", "silk", "tide", "nightsky", "synthwave", "blueprint", "topo", "bokeh",
+    "plain",
+    "glass",
+    "silk",
+    "tide",
+    "nightsky",
+    "synthwave",
+    "blueprint",
+    "topo",
+    "bokeh",
 ];
 
 fn default_card() -> String {
@@ -251,30 +288,68 @@ pub fn default_routines() -> Vec<SavedRoutine> {
         routine: Routine {
             steps: steps
                 .iter()
-                .map(|&(label, secs)| Step { label: label.into(), duration_ms: secs * 1000 })
+                .map(|&(label, secs)| Step {
+                    label: label.into(),
+                    duration_ms: secs * 1000,
+                })
                 .collect(),
             rounds,
             cue: true,
         },
     };
     vec![
-        r("Pomodoro", "Four focus sessions with short breaks, then a long one", 1, &[
-            ("Focus", 1500), ("Short break", 300), ("Focus", 1500), ("Short break", 300),
-            ("Focus", 1500), ("Short break", 300), ("Focus", 1500), ("Long break", 900),
-        ]),
-        r("Box breathing", "In, hold, out, hold: four counts each", 6, &[
-            ("Inhale", 4), ("Hold", 4), ("Exhale", 4), ("Hold", 4),
-        ]),
-        r("4-7-8 breathing", "A calming breath before sleep", 4, &[("Inhale", 4), ("Hold", 7), ("Exhale", 8)]),
-        r("Calm breathing", "Slow, even breaths", 10, &[("Inhale", 5), ("Exhale", 5)]),
-        r("Meditation", "A bell to settle in, and one to come back", 1, &[
-            ("Settle", 60), ("Meditate", 600), ("Return", 60),
-        ]),
-        r("Stretching", "Hold each stretch, rest between", 8, &[("Stretch", 30), ("Rest", 10)]),
+        r(
+            "Pomodoro",
+            "Four focus sessions with short breaks, then a long one",
+            1,
+            &[
+                ("Focus", 1500),
+                ("Short break", 300),
+                ("Focus", 1500),
+                ("Short break", 300),
+                ("Focus", 1500),
+                ("Short break", 300),
+                ("Focus", 1500),
+                ("Long break", 900),
+            ],
+        ),
+        r(
+            "Box breathing",
+            "In, hold, out, hold: four counts each",
+            6,
+            &[("Inhale", 4), ("Hold", 4), ("Exhale", 4), ("Hold", 4)],
+        ),
+        r(
+            "4-7-8 breathing",
+            "A calming breath before sleep",
+            4,
+            &[("Inhale", 4), ("Hold", 7), ("Exhale", 8)],
+        ),
+        r(
+            "Calm breathing",
+            "Slow, even breaths",
+            10,
+            &[("Inhale", 5), ("Exhale", 5)],
+        ),
+        r(
+            "Meditation",
+            "A bell to settle in, and one to come back",
+            1,
+            &[("Settle", 60), ("Meditate", 600), ("Return", 60)],
+        ),
+        r(
+            "Stretching",
+            "Hold each stretch, rest between",
+            8,
+            &[("Stretch", 30), ("Rest", 10)],
+        ),
         r("HIIT", "Hard work, short rest", 8, &[("Work", 40), ("Rest", 20)]),
-        r("Eye breaks (20-20-20)", "Every 20 minutes, look far away for 20 seconds", 0, &[
-            ("Screen time", 1200), ("Look far away", 20),
-        ]),
+        r(
+            "Eye breaks (20-20-20)",
+            "Every 20 minutes, look far away for 20 seconds",
+            0,
+            &[("Screen time", 1200), ("Look far away", 20)],
+        ),
     ]
 }
 
@@ -622,10 +697,7 @@ impl State {
         if self.settings.card_size > 2 {
             self.settings.card_size = 1;
         }
-        if !matches!(
-            self.settings.view.as_str(),
-            "mini" | "compact" | "regular" | "focus"
-        ) {
+        if !matches!(self.settings.view.as_str(), "mini" | "compact" | "regular" | "focus") {
             self.settings.view = "regular".into();
         }
         if !matches!(self.settings.tabs.as_str(), "top" | "left") {
@@ -871,7 +943,9 @@ impl State {
                 let (_, mut finished) = self.process_due_one(g, t, now);
                 let timer = self.timer_mut(g, t)?;
                 if let TimerState::Running { end_ms } = timer.state {
-                    timer.state = TimerState::Paused { remaining_ms: end_ms - now };
+                    timer.state = TimerState::Paused {
+                        remaining_ms: end_ms - now,
+                    };
                 }
                 return finished.pop();
             }
@@ -1056,7 +1130,9 @@ impl State {
             TimerState::Finished { .. } => {
                 // A snooze is a short run of its own.
                 timer.span_ms = ms.max(1000);
-                TimerState::Running { end_ms: now + ms.max(1000) }
+                TimerState::Running {
+                    end_ms: now + ms.max(1000),
+                }
             }
         };
         true
@@ -1203,9 +1279,10 @@ impl State {
 
     /// Finds a timer by id: (group, timer).
     pub fn find(&self, id: u32) -> Option<(usize, usize)> {
-        self.groups.iter().enumerate().find_map(|(g, group)| {
-            group.timers.iter().position(|t| t.id == id).map(|t| (g, t))
-        })
+        self.groups
+            .iter()
+            .enumerate()
+            .find_map(|(g, group)| group.timers.iter().position(|t| t.id == id).map(|t| (g, t)))
     }
 
     /// Dismisses every finished timer; returns the ones that changed.
@@ -1236,7 +1313,13 @@ impl State {
                 _ => None,
             })
             .max_by_key(|(at, _)| *at)
-            .map(|(_, t)| if t.ring.is_empty() { default_chime() } else { t.ring.clone() })
+            .map(|(_, t)| {
+                if t.ring.is_empty() {
+                    default_chime()
+                } else {
+                    t.ring.clone()
+                }
+            })
             .unwrap_or_default()
     }
 
@@ -1278,9 +1361,10 @@ mod tests {
     use super::*;
 
     fn state() -> State {
-        let mut s = State::default();
-        s.rng = 42;
-        s
+        State {
+            rng: 42,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -1311,7 +1395,9 @@ mod tests {
         let t = s.add_from_template(0, 1000).unwrap();
         assert_eq!(
             s.groups[0].timers[t].state,
-            TimerState::Running { end_ms: 1000 + 5 * 60_000 }
+            TimerState::Running {
+                end_ms: 1000 + 5 * 60_000
+            }
         );
         assert_eq!(s.groups[0].timers[t].start_serial, 1);
     }
@@ -1421,7 +1507,9 @@ mod tests {
     #[test]
     fn serde_round_trip_and_normalize() {
         let mut s = state();
-        let t = s.add_timer(0, "x", 60_000, AnimChoice::Kind(AnimKind::Aurora), true, true).unwrap();
+        let t = s
+            .add_timer(0, "x", 60_000, AnimChoice::Kind(AnimKind::Aurora), true, true)
+            .unwrap();
         s.start(0, t, 5);
         let json = serde_json::to_string(&s).unwrap();
         assert!(json.contains("\"aurora\"") && json.contains("\"running\""));
@@ -1520,7 +1608,10 @@ mod tests {
         assert_eq!(s.move_timer_to_group(0, 2, 1), Some(0));
         assert_eq!(s.groups[0].timers.len(), 2);
         assert_eq!(s.groups[1].timers[0].id, ids[0]);
-        assert!(matches!(s.groups[1].timers[0].state, TimerState::Running { .. }), "keeps running");
+        assert!(
+            matches!(s.groups[1].timers[0].state, TimerState::Running { .. }),
+            "keeps running"
+        );
         assert_eq!(s.move_timer_to_group(1, 0, 1), None);
         assert_eq!(s.move_timer_to_group(1, 0, 9), None);
     }
@@ -1588,9 +1679,18 @@ mod tests {
     fn breathing() -> Routine {
         Routine {
             steps: vec![
-                Step { label: "Inhale".into(), duration_ms: 4000 },
-                Step { label: "Hold".into(), duration_ms: 7000 },
-                Step { label: "Exhale".into(), duration_ms: 8000 },
+                Step {
+                    label: "Inhale".into(),
+                    duration_ms: 4000,
+                },
+                Step {
+                    label: "Hold".into(),
+                    duration_ms: 7000,
+                },
+                Step {
+                    label: "Exhale".into(),
+                    duration_ms: 8000,
+                },
             ],
             rounds: 2,
             cue: true,
@@ -1657,7 +1757,11 @@ mod tests {
         assert!(f[0].step.is_some());
         assert!(matches!(s.groups[0].timers[a].state, TimerState::Running { .. }));
         // An empty routine is no routine.
-        let empty = Routine { steps: vec![], rounds: 1, cue: true };
+        let empty = Routine {
+            steps: vec![],
+            rounds: 1,
+            cue: true,
+        };
         s.set_timer_routine(0, a, Some(empty));
         assert!(s.groups[0].timers[a].routine.is_none());
     }
@@ -1668,7 +1772,10 @@ mod tests {
         let old: Settings = serde_json::from_str(r#"{"view":"compact"}"#).unwrap();
         assert_eq!(old.routines, default_routines());
         assert_eq!(old.durations, default_durations());
-        assert_eq!(normalize_durations(vec![300, 0, 10, 300, 400_000, 59]), vec![10, 59, 300]);
+        assert_eq!(
+            normalize_durations(vec![300, 0, 10, 300, 400_000, 59]),
+            vec![10, 59, 300]
+        );
         // Stored flat, and read back the same.
         let json = serde_json::to_string(&old.routines[1]).unwrap();
         assert!(json.contains(r#""name":"Box breathing""#) && json.contains(r#""rounds":6"#));

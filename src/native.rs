@@ -2,8 +2,8 @@
 //! plus the state functions its background mode calls back into.
 
 pub use crate::background::{
-    bg_dismiss, bg_featured, bg_next_due, bg_process_due, bg_ringing_chime, bg_ringing_count,
-    bg_running_count, bg_snooze,
+    bg_dismiss, bg_featured, bg_next_due, bg_process_due, bg_ringing_chime, bg_ringing_count, bg_running_count,
+    bg_snooze,
 };
 
 #[cxx_qt::bridge]

@@ -503,8 +503,7 @@ impl qobject::App {
         let active = (state.count_state(1) + state.count_state(2) + state.count_state(3)) as i32;
         let ringing = state.ringing_count() as i32;
         let ringing_chime = qs(&state.ringing_chime());
-        let settings_json = settings_too
-            .then(|| qs(&serde_json::to_string(&state.settings).unwrap_or_default()));
+        let settings_json = settings_too.then(|| qs(&serde_json::to_string(&state.settings).unwrap_or_default()));
         let current = state.current_group as i32;
 
         let mut rust = self.as_mut().rust_mut();
@@ -516,9 +515,7 @@ impl qobject::App {
         let ringing_changed = rust.ringing_count != ringing;
         let chime_changed = rust.ringing_chime != ringing_chime;
         let current_changed = rust.current_group != current;
-        let settings_changed = settings_json
-            .as_ref()
-            .is_some_and(|s| *s != rust.settings_json);
+        let settings_changed = settings_json.as_ref().is_some_and(|s| *s != rust.settings_json);
         rust.groups_json = groups_json;
         rust.featured_json = featured_json;
         rust.next_due_ms = next_due;
@@ -899,7 +896,12 @@ impl qobject::App {
         at.map(|v| v as i32).unwrap_or(-1)
     }
 
-    fn timer_action(mut self: Pin<&mut Self>, group: i32, row: i32, f: impl FnOnce(&mut State, usize, usize, i64) -> bool) {
+    fn timer_action(
+        mut self: Pin<&mut Self>,
+        group: i32,
+        row: i32,
+        f: impl FnOnce(&mut State, usize, usize, i64) -> bool,
+    ) {
         let (g, t) = (idx(group), idx(row));
         let now = now_ms();
         if f(&mut self.as_mut().rust_mut().state, g, t, now) {
@@ -989,7 +991,11 @@ impl qobject::App {
             match key.as_str() {
                 "animation" => {
                     let c = AnimChoice::parse(&value);
-                    s.animation = if c == AnimChoice::Inherit { AnimChoice::Random } else { c };
+                    s.animation = if c == AnimChoice::Inherit {
+                        AnimChoice::Random
+                    } else {
+                        c
+                    };
                 }
                 "view" if matches!(value.as_str(), "mini" | "compact" | "regular" | "focus") => s.view = value,
                 "tabs" if matches!(value.as_str(), "top" | "left") => s.tabs = value,
@@ -1097,13 +1103,10 @@ impl qobject::App {
     fn announce(mut self: Pin<&mut Self>, f: Finished) {
         let sound = f.sound && self.state.settings.sound;
         match f.step {
-            Some(step) => self.as_mut().routine_step(
-                f.id as i32,
-                qs(&f.label),
-                qs(&step),
-                f.cue && sound,
-                qs(&f.chime),
-            ),
+            Some(step) => {
+                self.as_mut()
+                    .routine_step(f.id as i32, qs(&f.label), qs(&step), f.cue && sound, qs(&f.chime))
+            }
             None => self.as_mut().timer_finished(
                 f.id as i32,
                 qs(&f.group),

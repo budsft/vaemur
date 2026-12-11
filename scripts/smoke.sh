@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Runs Vaemur headless and loads everything that is only built when used:
+# every progress style and shape, every card look, each Settings section,
+# the editors and the views. Fails on QML errors or if it doesn't quit.
+#
+#   scripts/smoke.sh [binary]            (default: vaemur on PATH)
+#
+# Needs dbus-run-session. Uses a throwaway config directory.
+set -uo pipefail
+bin=${1:-vaemur}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+steps="wait 500;add;add;toggle 0"
+for s in electric plasma flame neon aurora stardust heartbeat wave hourglass moon candle potion sunset segments disc breath; do
+  steps="$steps;prog 0 $s;prog 1 $s;wait 150"
+done
+for l in glass silk tide nightsky synthwave blueprint topo bokeh; do steps="$steps;card 0 $l;wait 150"; done
+for i in 0 1 2 3 4 5 6; do steps="$steps;open settings;section $i;wait 300;close"; done
+steps="$steps;routine 1 1;edit 1;tab 1;wait 300;tab 2;wait 300;close"
+steps="$steps;open timer;wait 300;close;open template;wait 300;tab 1;wait 300;close"
+steps="$steps;custom 2000;wait 2600;view compact;wait 300;view mini;wait 300;view focus;wait 300;quit"
+
+mkdir -p "$work/cap" "$work/config"
+# On its own D-Bus session; services that wakes (portals, secrets) are
+# stopped afterwards so none are left behind.
+XDG_CONFIG_HOME="$work/config" QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \
+  VAEMUR_CAPTURE="$work/cap|$steps" timeout 90 dbus-run-session -- sh -c '
+    "$0"; rc=$?
+    for q in $(pgrep -u "$(id -u)"); do
+      [ "$q" = "$$" ] && continue
+      tr "\0" "\n" < /proc/$q/environ 2>/dev/null \
+        | grep -qxF "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" && kill "$q" 2>/dev/null
+    done
+    exit $rc' "$bin" >"$work/run.log" 2>&1
+rc=$?
+cat "$work/run.log"
+
+if grep -E "qrc:.*(Error|error|is not a type|unavailable|not installed|Cannot assign|non-existent|ReferenceError|TypeError)" "$work/run.log"; then
+  echo "smoke: QML errors" >&2
+  exit 1
+fi
+if [ "$rc" -ne 0 ]; then
+  echo "smoke: vaemur exited with $rc (124 means it never quit)" >&2
+  exit 1
+fi
+echo "smoke: ok"

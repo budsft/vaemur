@@ -1,0 +1,2 @@
+# QML-facing calls (signals, invokables) pass a timer's fields one by one.
+too-many-arguments-threshold = 9
