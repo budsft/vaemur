@@ -53,6 +53,22 @@ ColumnLayout {
             onActivated: Ui.switchView(currentValue)
         }
         RowLayout {
+            Kirigami.FormData.label: "Groups:"
+            spacing: 0
+            Repeater {
+                model: [{ key: "top", name: "Tabs on top", icon: "view-split-top-bottom" },
+                        { key: "left", name: "Sidebar on the left", icon: "view-split-left-right" }]
+                QQC2.Button {
+                    required property var modelData
+                    text: modelData.name
+                    icon.name: modelData.icon
+                    checkable: true
+                    checked: (page.s.tabs || "top") === modelData.key
+                    onClicked: Ui.setSetting("tabs", modelData.key)
+                }
+            }
+        }
+        RowLayout {
             Kirigami.FormData.label: "Timer size:"
             spacing: 0
             Repeater {

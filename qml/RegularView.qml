@@ -6,18 +6,33 @@ import io.github.budsft.vaemur
 Item {
     id: view
 
+    readonly property bool side: Ui.sideTabs
+
+    GroupRail {
+        id: rail
+        visible: view.side
+        collapsed: view.width < 600
+        width: visible ? implicitWidth : 0
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+    }
+
     GroupBar {
         id: bar
+        visible: !view.side
+        height: visible ? implicitHeight : 0
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
+        anchors.topMargin: 22
     }
 
     GridView {
         id: grid
-        anchors.top: bar.bottom
-        anchors.topMargin: 6
-        anchors.left: parent.left
+        anchors.top: view.side ? parent.top : bar.bottom
+        anchors.topMargin: view.side ? 26 : 6
+        anchors.left: rail.right
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.leftMargin: 10

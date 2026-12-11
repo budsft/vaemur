@@ -205,6 +205,8 @@ pub struct Settings {
     pub view: String,
     /// 0 = small, 1 = medium, 2 = large
     pub card_size: u8,
+    /// Where the group tabs go: "top" or "left".
+    pub tabs: String,
     pub show_in_taskbar: bool,
     pub keep_above_mini: bool,
     pub smooth_ring: bool,
@@ -221,6 +223,7 @@ impl Default for Settings {
             animation: AnimChoice::Random,
             view: "regular".into(),
             card_size: 1,
+            tabs: "top".into(),
             show_in_taskbar: true,
             keep_above_mini: true,
             smooth_ring: false,
@@ -339,6 +342,9 @@ impl State {
             "mini" | "compact" | "regular" | "focus"
         ) {
             self.settings.view = "regular".into();
+        }
+        if !matches!(self.settings.tabs.as_str(), "top" | "left") {
+            self.settings.tabs = "top".into();
         }
         if self.settings.animation == AnimChoice::Inherit {
             self.settings.animation = AnimChoice::Random;

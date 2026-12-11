@@ -250,7 +250,9 @@ Window {
             id: viewLoader
             anchors.fill: parent
             active: root.visible
-            anchors.topMargin: root.mini ? 0 : 22
+            // Regular and Compact reserve the chrome strip themselves, so a
+            // sidebar can run the full height.
+            anchors.topMargin: Ui.view === "focus" ? 22 : 0
             source: {
                 switch (Ui.view) {
                 case "mini": return "MiniView.qml"

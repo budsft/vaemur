@@ -11,7 +11,7 @@ Item {
     implicitHeight: 40
 
     function groupMenu(index, parentItem) {
-        groupMenuComponent.createObject(parentItem, { groupIndex: index }).popup()
+        Ui.popupGroupMenu(index, parentItem)
     }
 
     Flickable {
@@ -130,85 +130,13 @@ Item {
             size: 30
             icon: Ui.view === "compact" ? "view-list-details" : "view-grid"
             tip: "View"
-            onClicked: viewMenuComponent.createObject(viewButton).popup()
+            onClicked: Ui.popupViewMenu(viewButton)
         }
         IconButton {
             size: 30
             icon: "configure"
             tip: "Settings"
             onClicked: Ui.openSettings()
-        }
-    }
-
-    Component {
-        id: viewMenuComponent
-        QQC2.Menu {
-            id: viewMenu
-            onClosed: destroy()
-            Repeater {
-                model: Util.viewModes
-                QQC2.MenuItem {
-                    required property var modelData
-                    text: modelData.name
-                    icon.name: modelData.icon
-                    checkable: true
-                    checked: Ui.view === modelData.key
-                    onTriggered: Ui.switchView(modelData.key)
-                }
-            }
-            QQC2.MenuSeparator {}
-            Repeater {
-                model: ["Small cards", "Medium cards", "Large cards"]
-                QQC2.MenuItem {
-                    required property int index
-                    required property string modelData
-                    text: modelData
-                    checkable: true
-                    checked: Ui.settings.card_size === index
-                    onTriggered: Ui.setSetting("card_size", index)
-                }
-            }
-        }
-    }
-
-    Component {
-        id: groupMenuComponent
-        QQC2.Menu {
-            id: groupMenu
-            required property int groupIndex
-            readonly property var g: Ui.groups[groupIndex] || Ui.fallbackGroup
-            onClosed: destroy()
-            QQC2.MenuItem {
-                text: "Edit group & template…"
-                icon.name: "document-edit"
-                onTriggered: Ui.editGroup(groupMenu.groupIndex)
-            }
-            QQC2.MenuItem {
-                text: groupMenu.g.running > 0 ? "Pause all" : "Start all"
-                icon.name: groupMenu.g.running > 0 ? "media-playback-pause" : "media-playback-start"
-                enabled: groupMenu.g.count > 0
-                onTriggered: App.toggleAll(groupMenu.groupIndex)
-            }
-            QQC2.MenuItem {
-                text: "Move left"
-                icon.name: "go-previous"
-                enabled: groupMenu.groupIndex > 0
-                onTriggered: App.moveGroup(groupMenu.groupIndex, groupMenu.groupIndex - 1)
-            }
-            QQC2.MenuItem {
-                text: "Move right"
-                icon.name: "go-next"
-                enabled: groupMenu.groupIndex < Ui.groups.length - 1
-                onTriggered: App.moveGroup(groupMenu.groupIndex, groupMenu.groupIndex + 1)
-            }
-            QQC2.MenuSeparator {}
-            QQC2.MenuItem {
-                text: "Delete group…"
-                icon.name: "edit-delete"
-                enabled: Ui.groups.length > 1
-                onTriggered: groupMenu.g.count > 0 ? Ui.confirmDeleteGroup(groupMenu.groupIndex)
-                                                   : App.removeGroup(groupMenu.groupIndex)
-            }
         }
     }
 }

@@ -731,6 +731,7 @@ impl qobject::App {
                     s.animation = if c == AnimChoice::Inherit { AnimChoice::Random } else { c };
                 }
                 "view" if matches!(value.as_str(), "mini" | "compact" | "regular" | "focus") => s.view = value,
+                "tabs" if matches!(value.as_str(), "top" | "left") => s.tabs = value,
                 "card_size" => s.card_size = value.parse::<u8>().unwrap_or(1).min(2),
                 "show_in_taskbar" => s.show_in_taskbar = truthy,
                 "keep_above_mini" => s.keep_above_mini = truthy,

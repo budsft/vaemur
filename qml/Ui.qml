@@ -15,6 +15,19 @@ QtObject {
     readonly property var featured: JSON.parse(App.featuredJson)
     readonly property real cardScale: Util.cardScales[settings.card_size] || 1
     readonly property bool hasFinished: groups.some(g => g.finished > 0)
+    /// Group tabs in a sidebar on the left instead of along the top.
+    readonly property bool sideTabs: settings.tabs === "left"
+
+    readonly property Component groupMenu: Component { GroupMenu {} }
+    readonly property Component viewMenu: Component { ViewMenu {} }
+
+    function popupGroupMenu(index, parentItem) {
+        groupMenu.createObject(parentItem, { groupIndex: index }).popup()
+    }
+
+    function popupViewMenu(parentItem) {
+        viewMenu.createObject(parentItem).popup()
+    }
 
     /// Plasma's global animation speed; 0 means animations are off.
     readonly property real motion: settings.reduce_motion ? 0 : Kirigami.Units.longDuration / 200
