@@ -11,8 +11,10 @@ void main() {
     float back = surface - 3.0 + sin(x * 1.2 - t * 1.1 + 1.7) * amp * 0.8;
     float front = surface + sin(x * 1.5 + t * 1.6) * amp + sin(x * 3.1 - t * 2.3) * amp * 0.4;
 
-    vec3 deep = mix(mix(color.rgb, color2.rgb, 0.45), vec3(1.0), mix(0.0, 0.25, onLight)) * mix(0.7, 1.0, onLight);
-    vec3 shallow = mix(color.rgb, vec3(1.0), mix(0.2, 0.65, onLight));
+    // Pale water on a light theme; deep, darker water on a dark one, so
+    // light text stays readable over it.
+    vec3 deep = mix(mix(color.rgb, color2.rgb, 0.45), vec3(1.0), mix(0.0, 0.25, onLight)) * mix(0.42, 1.0, onLight);
+    vec3 shallow = mix(color.rgb * mix(0.62, 1.0, onLight), vec3(1.0), mix(0.0, 0.65, onLight));
     float backWater = smoothstep(back - 0.8, back + 0.8, p.y);
     c = mix(c, mix(base.rgb, shallow, 0.5), backWater * 0.45);
 

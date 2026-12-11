@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Compares Vaemur with KClock on this machine: memory (PSS) and CPU with
 # three running timers, window visible and window hidden. Both apps run
-# against throwaway config dirs, so your real timers are never touched.
+# against throwaway config dirs and on a private D-Bus session, so your
+# real timers, and a Vaemur or KClock you have open, are never touched.
 #
 #   scripts/bench.sh [path/to/vaemur]      (default: target/release/vaemur)
 #   SECS=60 scripts/bench.sh               (sampling window, default 30 s)
 #
-# Needs: kclock + kclockd installed and *not* already running.
+# Needs: kclock + kclockd, dbus-run-session and gdbus.
 set -euo pipefail
+
+# Run on a bus of our own, so both apps start fresh beside the real ones.
+if [[ -z ${VAEMUR_BENCH_BUS:-} ]]; then
+    VAEMUR_BENCH_BUS=1 exec dbus-run-session -- "$0" "$@"
+fi
 
 BIN=$(realpath "${1:-target/release/vaemur}")
 SECS=${SECS:-30}
@@ -18,15 +24,21 @@ PIDS=()
 
 cleanup() {
     for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+    # Services the apps woke on our private bus (portals, secret service)
+    # would outlive it: stop everything of ours attached to it.
+    local bus=${DBUS_SESSION_BUS_ADDRESS:-} q
+    if [[ -n $bus ]]; then
+        for q in $(pgrep -u "$(id -u)"); do
+            [[ $q == "$$" ]] && continue
+            tr '\0' '\n' < "/proc/$q/environ" 2>/dev/null | grep -qxF "DBUS_SESSION_BUS_ADDRESS=$bus" \
+                && kill "$q" 2>/dev/null || true
+        done
+    fi
     wait 2>/dev/null || true
     rm -rf "$TMP"
 }
 trap cleanup EXIT
 
-if pgrep -x kclockd >/dev/null || pgrep -x kclock >/dev/null; then
-    echo "Quit KClock (and kclockd) first, so it can run in an isolated config." >&2
-    exit 1
-fi
 [[ -x $BIN ]] || { echo "No binary at $BIN (cargo build --release)" >&2; exit 1; }
 
 # -- helpers -----------------------------------------------------------------
@@ -67,9 +79,11 @@ measure() {  # label pid...
     wake=$(awk -v d=$((s1 - s0)) -v s="$SECS" 'BEGIN {printf "%.1f", d / s}')
     printf "%-34s %9.1f MiB %8s %% %10s /s\n" "$label" "$(awk -v k="$pss" 'BEGIN {print k / 1024}')" "$cpu" "$wake"
 }
+# D-Bus calls go to $DBUS_SESSION_BUS_ADDRESS: the private bus.
 wait_for_bus_name() {
     for _ in $(seq 1 50); do
-        busctl --user status "$1" >/dev/null 2>&1 && return 0
+        gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+            --method org.freedesktop.DBus.NameHasOwner "$1" 2>/dev/null | grep -q true && return 0
         sleep 0.1
     done
     return 1
@@ -108,8 +122,10 @@ kclockd >/dev/null 2>&1 &
 kd=$!; PIDS+=("$kd")
 wait_for_bus_name org.kde.kclockd || { echo "kclockd did not start" >&2; exit 1; }
 for name in One Two Three; do
-    busctl --user call org.kde.kclockd /Timers org.kde.kclock.TimerModel addTimer isbsb 7200 "$name" false "" true >/dev/null 2>&1 \
-        || busctl --user call org.kde.kclockd /Timers local.kclockd.TimerModel addTimer isbsb 7200 "$name" false "" true >/dev/null
+    gdbus call --session --dest org.kde.kclockd --object-path /Timers \
+        --method org.kde.kclock.TimerModel.addTimer 7200 "$name" false "" true >/dev/null 2>&1 \
+        || gdbus call --session --dest org.kde.kclockd --object-path /Timers \
+            --method local.kclockd.TimerModel.addTimer 7200 "$name" false "" true >/dev/null
 done
 
 kclock --page Timers >/dev/null 2>&1 &

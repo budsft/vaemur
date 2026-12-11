@@ -16,16 +16,18 @@ A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigam
 
 ## Compared with KClock
 
-Run `scripts/bench.sh` to compare on your own machine. Both apps get three running timers, and each runs against a throwaway config.
+Run `scripts/bench.sh` to compare on your own machine. Both apps get three running timers, each against a throwaway config and on a private D-Bus session, so a Vaemur or KClock you have open is left alone.
 
-Measured on Arch with Plasma 6.8 (Wayland), Qt 6.12 and KClock 26.08.3, over 30 s:
+Measured for 0.2.0 on Arch with Plasma 6.8 (Wayland), Qt 6.12 and KClock 26.08.3, over 30 s, with the default Classic ring and Plain cards:
 
 | Three running timers | Memory (PSS) | CPU | Context switches |
 |---|---|---|---|
-| **Vaemur, window visible** | **112.5 MiB** | **0.17 %** | **30 /s** |
-| KClock + kclockd, window visible | 180.3 MiB | 1.87 % | 393 /s |
-| **Vaemur, window closed** | **5.8 MiB** | **0.00 %** | **0 /s** |
-| KClock, window closed (kclockd) | 42.4 MiB | 0.07 % | 14 /s |
+| **Vaemur, window visible** | **123.9 MiB** | **0.20 %** | **31 /s** |
+| KClock + kclockd, window visible | 193.6 MiB | 1.90 % | 395 /s |
+| **Vaemur, window closed** | **5.6 MiB** | **0.00 %** | **0 /s** |
+| KClock, window closed (kclockd) | 54.3 MiB | 0.03 % | 6 /s |
+
+Animated progress styles, shapes and card looks are opt-in. While one is running and on screen it costs about 3 % CPU; with the window closed, they cost nothing.
 
 How Vaemur stays light:
 
