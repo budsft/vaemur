@@ -24,6 +24,7 @@ Item {
         { name: "General", icon: "preferences-desktop-display", hint: "Layout and window", body: generalSection },
         { name: "Start animation", icon: "media-playback-start", hint: "Plays when a timer starts", body: startSection },
         { name: "Progress style", icon: "chronometer", hint: "The ring while a timer runs", body: progressSection },
+        { name: "Card look", icon: "preferences-desktop-wallpaper", hint: "What a timer's card is filled with", body: cardSection },
         { name: "Alerts", icon: "preferences-desktop-notification-bell", hint: "When a timer is done", body: alertsSection },
         { name: "About", icon: "help-about", hint: "Vaemur", body: aboutSection }
     ]
@@ -261,6 +262,24 @@ Item {
                 text: "Smooth Classic ring (glides instead of stepping; redraws continuously)"
                 checked: page.s.smooth_ring
                 onToggled: Ui.setSetting("smooth_ring", checked)
+            }
+        }
+    }
+
+    Component {
+        id: cardSection
+        Column {
+            spacing: 10
+            QQC2.Label {
+                width: parent.width
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                text: "What a timer's card is filled with. Still looks cost nothing; the moving ones animate only while their timer runs. Dark looks switch the card to light text. A group's template or a single timer can override this."
+            }
+            CardGallery {
+                width: parent.width
+                value: page.s.card_look || "plain"
+                onPicked: key => Ui.setSetting("card_look", key)
             }
         }
     }

@@ -27,15 +27,5 @@ ShaderEffect {
     fragmentShader: "qrc:/qt/qml/io/github/budsft/vaemur/shaders/progress-" + style + ".frag.qsb"
     blending: true
 
-    readonly property bool wantsFrames: live && visible
-    property bool registered: false
-    function sync(want) {
-        if (want === registered)
-            return
-        FrameClock.users += want ? 1 : -1
-        registered = want
-    }
-    onWantsFramesChanged: sync(wantsFrames)
-    Component.onCompleted: sync(wantsFrames)
-    Component.onDestruction: sync(false)
+    FrameUser { active: fx.live && fx.visible }
 }

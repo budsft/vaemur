@@ -55,8 +55,9 @@ TimerItem {
         readonly property bool aloft: card.dragging || card.lifted
         color: Qt.tint(Kirigami.Theme.backgroundColor,
                        Qt.alpha(Kirigami.Theme.textColor, card.hovered && !aloft ? 0.065 : 0.04))
-        border.width: card.finished || aloft ? 1.5 : 1
-        border.color: card.finished || aloft ? Ui.accent : Qt.alpha(Kirigami.Theme.textColor, card.hovered ? 0.12 : 0.06)
+        // A dark look switches everything on the card to light text.
+        Kirigami.Theme.inherit: !card.darkCard
+        Kirigami.Theme.colorSet: Kirigami.Theme.Complementary
         // Lifted while dragged; shrinks toward the pointer over a group tab
         // so the tab's highlight shows.
         transform: Scale {
@@ -71,6 +72,21 @@ TimerItem {
         Drag.active: card.dragging
         Drag.keys: ["vaemur-timer"]
         Drag.hotSpot: card.grabOffset
+
+        // The card's look, under everything else on it.
+        Loader {
+            anchors.fill: parent
+            active: card.shownCard !== "plain"
+            sourceComponent: CardFx {
+                look: card.shownCard
+                radius: bg.radius
+                level: card.fraction
+                live: card.running && Ui.motion > 0
+                dialX: dial.x + dial.width / 2
+                dialY: dial.y + dial.height / 2
+                dialR: dial.width / 2
+            }
+        }
 
         TapHandler {
             acceptedButtons: Qt.RightButton
@@ -164,6 +180,16 @@ TimerItem {
                 Behavior on opacity { NumberAnimation { duration: 140 } }
                 onClicked: card.addMinute()
             }
+        }
+
+        // Border (and hover sheen) on top of the look.
+        Rectangle {
+            anchors.fill: parent
+            radius: bg.radius
+            color: card.hovered && card.shownCard !== "plain" && !bg.aloft ? Qt.alpha("white", 0.05) : "transparent"
+            border.width: card.finished || bg.aloft ? 1.5 : 1
+            border.color: card.finished || bg.aloft ? Ui.accent
+                        : Qt.alpha(Kirigami.Theme.textColor, card.hovered ? 0.14 : (card.shownCard !== "plain" ? 0.1 : 0.06))
         }
     }
 

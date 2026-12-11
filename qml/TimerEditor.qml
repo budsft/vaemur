@@ -27,6 +27,7 @@ ColumnLayout {
         if (r >= 0) {
             App.setTimerChime(g, r, chime.value)
             App.setTimerProgress(g, r, progressStyle.value)
+            App.setTimerCard(g, r, cardLook.value)
         }
         page.done()
     }
@@ -67,6 +68,13 @@ ColumnLayout {
             Layout.fillWidth: true
             value: page.existing ? page.existing.progress : (page.tpl.progress || "inherit")
             inheritsFrom: page.tpl.progress && page.tpl.progress !== "inherit" ? page.tpl.progress : Ui.settings.progress
+        }
+        CardPicker {
+            id: cardLook
+            Kirigami.FormData.label: "Card look:"
+            Layout.fillWidth: true
+            value: page.existing ? page.existing.card : (page.tpl.card || "inherit")
+            inheritsFrom: page.tpl.card && page.tpl.card !== "inherit" ? page.tpl.card : Ui.settings.card_look
         }
         QQC2.Switch {
             id: repeat

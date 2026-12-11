@@ -21,6 +21,7 @@ Item {
     required property string animation
     required property bool sound
     required property string progressStyle
+    required property string cardLook
 
     property Dial dialItem: null
     /// Set while the timer is being dragged to a new place (TimerDrag).
@@ -41,6 +42,13 @@ Item {
         ? "+" + Util.formatSeconds((Clock.now - finishedAt) / 1000)
         : Util.formatMs(leftMs)
     readonly property string displayLabel: label || "Timer"
+    /// The card look this timer shows (Default and Random resolved).
+    readonly property string shownCard: {
+        const g = Ui.groups[group]
+        return Util.resolveCard(cardLook, g ? g.template.card : "inherit",
+                                Ui.settings.card_look, timerId * 13 + startSerial)
+    }
+    readonly property bool darkCard: Util.cardIsDark(shownCard)
     /// The progress style this timer shows (Default and Random resolved).
     readonly property string shownProgress: {
         const g = Ui.groups[group]
