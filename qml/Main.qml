@@ -273,6 +273,9 @@ Window {
             id: viewLoader
             anchors.fill: parent
             active: root.visible
+            // While a sheet is open the timers take no input at all: a click
+            // on a sheet's button must never reach a card underneath.
+            enabled: !sheet.shown
             // Regular and Compact reserve the chrome strip themselves, so a
             // sidebar can run the full height.
             anchors.topMargin: Ui.view === "focus" ? 22 : 0

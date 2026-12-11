@@ -21,6 +21,8 @@
 #include <QtDBus/QDBusPendingReply>
 #include <QtDBus/QDBusServiceWatcher>
 #include <QtGui/QImage>
+#include <QtGui/QMouseEvent>
+#include <QtGui/QPointingDevice>
 #include <QtQuick/QQuickWindow>
 
 #include <cerrno>
@@ -410,6 +412,36 @@ void Native::configureWindow(QObject *window)
         w->setPersistentGraphics(false);
         w->setPersistentSceneGraph(false);
     }
+}
+
+void Native::devPointer(QObject *window, int kind, qreal x, qreal y, int button)
+{
+    auto *win = qobject_cast<QQuickWindow *>(window);
+    if (!win || devCapture().isEmpty())
+        return;
+    static Qt::MouseButtons held;
+    const Qt::MouseButton b = button == 2 ? Qt::RightButton : Qt::LeftButton;
+    const QEvent::Type type = kind == 0 ? QEvent::MouseButtonPress
+                              : kind == 1 ? QEvent::MouseMove
+                                          : QEvent::MouseButtonRelease;
+    if (kind == 0)
+        held |= b;
+    else if (kind == 2)
+        held &= ~b;
+    static quint64 stamp = 1000;
+    stamp += 40;
+    const QPointF pos(x, y);
+    if (kind == 0) {
+        // Arrive first, as a real pointer would (hover handlers, grabs).
+        QMouseEvent hover(QEvent::MouseMove, pos, pos, win->mapToGlobal(pos), Qt::NoButton, held & ~b,
+                          Qt::NoModifier, QPointingDevice::primaryPointingDevice());
+        hover.setTimestamp(stamp - 20);
+        QCoreApplication::sendEvent(win, &hover);
+    }
+    QMouseEvent ev(type, pos, pos, win->mapToGlobal(pos), kind == 1 ? Qt::NoButton : b, held, Qt::NoModifier,
+                   QPointingDevice::primaryPointingDevice());
+    ev.setTimestamp(stamp);
+    QCoreApplication::sendEvent(win, &ev);
 }
 
 void Native::releaseMemory(QObject *window)
