@@ -5,21 +5,30 @@ import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
 // Edits a routine: named steps with durations, played in order for a
-// number of rounds. Presets fill it in (breathing, Pomodoro, stretching...).
+// number of rounds. The routines saved in Settings fill it in as presets
+// (breathing, Pomodoro, stretching...), and it can save itself as one.
 ColumnLayout {
     id: re
 
     /// The routine to start from ({steps:[{label,duration_ms}], rounds, cue})
     /// or null.
     property var initial: null
+    /// Offer the saved routines as presets, and saving to them.
+    property bool presets: true
+    /// The name "Save to routines" uses.
+    property string saveName: "My routine"
     /// A preset was picked (its name, for an empty timer name).
     signal presetPicked(string name)
     spacing: 8
 
     property int rounds: 1
     property bool cue: true
+    /// Bumped on every change, for things that watch the routine.
+    property int revision: 0
 
-    ListModel { id: steps }
+    ListModel { id: steps; onDataChanged: re.revision++; onCountChanged: re.revision++; onRowsMoved: re.revision++ }
+    onRoundsChanged: revision++
+    onCueChanged: revision++
 
     function load(r) {
         steps.clear()
@@ -31,23 +40,44 @@ ColumnLayout {
         re.cue = r.cue === undefined ? true : r.cue
     }
     function loadPreset(p) {
-        steps.clear()
-        for (const s of p.steps)
-            steps.append({ label: s[0], ms: s[1] * 1000 })
-        re.rounds = p.rounds
+        load(p)
         re.presetPicked(p.name)
     }
-    /// The routine as JSON for App.setTimerRoutine ("" when it has no steps).
-    function json() {
+    /// The routine as an object ({steps, rounds, cue}); no steps when empty.
+    function value() {
         const list = []
         for (let i = 0; i < steps.count; i++) {
             const s = steps.get(i)
             if (s.ms > 0)
                 list.push({ label: s.label, duration_ms: s.ms })
         }
-        return list.length ? JSON.stringify({ steps: list, rounds: re.rounds, cue: re.cue }) : ""
+        return { steps: list, rounds: re.rounds, cue: re.cue }
+    }
+    /// The routine as JSON for App.setTimerRoutine ("" when it has no steps).
+    function json() {
+        const v = value()
+        return v.steps.length ? JSON.stringify(v) : ""
+    }
+    /// Saves the steps under `saveName` in Settings, replacing a routine of
+    /// the same name.
+    function saveToRoutines() {
+        const v = value()
+        if (!v.steps.length)
+            return
+        const name = re.saveName.trim() || "My routine"
+        const list = Ui.settings.routines.slice()
+        const at = list.findIndex(r => r.name === name)
+        const entry = { name: name, hint: at >= 0 ? (list[at].hint || "") : "",
+                        steps: v.steps, rounds: v.rounds, cue: v.cue }
+        if (at >= 0)
+            list[at] = entry
+        else
+            list.push(entry)
+        Ui.setSetting("routines", JSON.stringify(list))
+        savedNote.restart()
     }
     readonly property double total: {
+        re.revision
         let sum = 0
         for (let i = 0; i < steps.count; i++)
             sum += steps.get(i).ms
@@ -56,19 +86,43 @@ ColumnLayout {
 
     Component.onCompleted: {
         load(initial)
-        if (steps.count === 0)
-            loadPreset(Util.routinePresets[1])
+        if (steps.count === 0) {
+            const list = presets ? Ui.settings.routines : []
+            const box = list.find(r => r.name === "Box breathing") || list[0]
+            if (box)
+                load(box)
+            else
+                steps.append({ label: "", ms: 60000 })
+        }
     }
+    Timer { id: savedNote; interval: 1800 }
 
-    QQC2.ComboBox {
+    RowLayout {
+        visible: re.presets
         Layout.fillWidth: true
-        model: [{ name: "Start from a preset…" }].concat(Util.routinePresets)
-        textRole: "name"
-        currentIndex: 0
-        onActivated: index => {
-            if (index > 0)
-                re.loadPreset(Util.routinePresets[index - 1])
-            currentIndex = 0
+        QQC2.ComboBox {
+            id: presetBox
+            Layout.fillWidth: true
+            enabled: Ui.settings.routines.length > 0
+            model: [{ name: Ui.settings.routines.length ? "Start from a routine…" : "No saved routines" }]
+                   .concat(Ui.settings.routines)
+            textRole: "name"
+            currentIndex: 0
+            onActivated: index => {
+                if (index > 0)
+                    re.loadPreset(Ui.settings.routines[index - 1])
+                currentIndex = 0
+            }
+        }
+        QQC2.Button {
+            icon.name: savedNote.running ? "dialog-ok" : "document-save-as"
+            text: savedNote.running ? "Saved" : "Save as routine"
+            flat: true
+            onClicked: re.saveToRoutines()
+            QQC2.ToolTip.visible: hovered
+            QQC2.ToolTip.delay: 400
+            QQC2.ToolTip.text: "Keep these steps as “" + (re.saveName.trim() || "My routine")
+                               + "” in the presets (edit them in Settings › Routines)"
         }
     }
 

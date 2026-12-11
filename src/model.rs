@@ -227,11 +227,71 @@ impl Routine {
         self.rounds = self.rounds.min(999);
         (!self.steps.is_empty()).then_some(self)
     }
+}
 
-    /// The whole routine's length (one pass when it repeats forever).
-    pub fn total_ms(&self) -> i64 {
-        self.steps.iter().map(|s| s.duration_ms).sum::<i64>() * i64::from(self.rounds.max(1))
-    }
+/// A routine kept under a name in Settings, offered as a preset in the
+/// timer and template editors. Stored flat: {name, hint, steps, rounds, cue}.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedRoutine {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hint: String,
+    #[serde(flatten)]
+    pub routine: Routine,
+}
+
+/// The most routines Settings keeps.
+pub const MAX_SAVED_ROUTINES: usize = 50;
+
+/// The routines a new install starts with.
+pub fn default_routines() -> Vec<SavedRoutine> {
+    let r = |name: &str, hint: &str, rounds: u32, steps: &[(&str, i64)]| SavedRoutine {
+        name: name.into(),
+        hint: hint.into(),
+        routine: Routine {
+            steps: steps
+                .iter()
+                .map(|&(label, secs)| Step { label: label.into(), duration_ms: secs * 1000 })
+                .collect(),
+            rounds,
+            cue: true,
+        },
+    };
+    vec![
+        r("Pomodoro", "Four focus sessions with short breaks, then a long one", 1, &[
+            ("Focus", 1500), ("Short break", 300), ("Focus", 1500), ("Short break", 300),
+            ("Focus", 1500), ("Short break", 300), ("Focus", 1500), ("Long break", 900),
+        ]),
+        r("Box breathing", "In, hold, out, hold: four counts each", 6, &[
+            ("Inhale", 4), ("Hold", 4), ("Exhale", 4), ("Hold", 4),
+        ]),
+        r("4-7-8 breathing", "A calming breath before sleep", 4, &[("Inhale", 4), ("Hold", 7), ("Exhale", 8)]),
+        r("Calm breathing", "Slow, even breaths", 10, &[("Inhale", 5), ("Exhale", 5)]),
+        r("Meditation", "A bell to settle in, and one to come back", 1, &[
+            ("Settle", 60), ("Meditate", 600), ("Return", 60),
+        ]),
+        r("Stretching", "Hold each stretch, rest between", 8, &[("Stretch", 30), ("Rest", 10)]),
+        r("HIIT", "Hard work, short rest", 8, &[("Work", 40), ("Rest", 20)]),
+        r("Eye breaks (20-20-20)", "Every 20 minutes, look far away for 20 seconds", 0, &[
+            ("Screen time", 1200), ("Look far away", 20),
+        ]),
+    ]
+}
+
+/// Cleans saved routines from the UI: named, sane, at most
+/// [`MAX_SAVED_ROUTINES`]; ones with no steps are dropped.
+pub fn normalize_routines(list: Vec<SavedRoutine>) -> Vec<SavedRoutine> {
+    list.into_iter()
+        .filter_map(|s| {
+            let name: String = s.name.trim().chars().take(40).collect();
+            Some(SavedRoutine {
+                name: if name.is_empty() { "Routine".into() } else { name },
+                hint: s.hint.trim().chars().take(120).collect(),
+                routine: s.routine.normalized()?,
+            })
+        })
+        .take(MAX_SAVED_ROUTINES)
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -403,6 +463,8 @@ pub struct Settings {
     pub reduce_motion: bool,
     /// Remembered window size for each view mode.
     pub sizes: std::collections::BTreeMap<String, [i32; 2]>,
+    /// Routines offered as presets in the editors, edited in Settings.
+    pub routines: Vec<SavedRoutine>,
 }
 
 impl Default for Settings {
@@ -422,6 +484,7 @@ impl Default for Settings {
             notify: true,
             reduce_motion: false,
             sizes: Default::default(),
+            routines: default_routines(),
         }
     }
 }
@@ -1576,5 +1639,34 @@ mod tests {
         let empty = Routine { steps: vec![], rounds: 1, cue: true };
         s.set_timer_routine(0, a, Some(empty));
         assert!(s.groups[0].timers[a].routine.is_none());
+    }
+
+    #[test]
+    fn saved_routines_default_round_trip_and_clean() {
+        // Old settings files without the field get the built-in routines.
+        let old: Settings = serde_json::from_str(r#"{"view":"compact"}"#).unwrap();
+        assert_eq!(old.routines, default_routines());
+        // Stored flat, and read back the same.
+        let json = serde_json::to_string(&old.routines[1]).unwrap();
+        assert!(json.contains(r#""name":"Box breathing""#) && json.contains(r#""rounds":6"#));
+        assert_eq!(serde_json::from_str::<SavedRoutine>(&json).unwrap(), old.routines[1]);
+        // An emptied list stays empty.
+        let mut s = Settings::default();
+        s.routines.clear();
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert!(back.routines.is_empty());
+        // Cleaning: names trimmed or filled in, empty routines dropped.
+        let list: Vec<SavedRoutine> = serde_json::from_str(
+            r#"[{"name":"  ","steps":[{"label":"A","duration_ms":5000}]},
+                {"name":"Empty","steps":[]},
+                {"name":" Mine ","steps":[{"label":"B","duration_ms":0},{"label":"C","duration_ms":3000}],"rounds":2}]"#,
+        )
+        .unwrap();
+        let clean = normalize_routines(list);
+        assert_eq!(clean.len(), 2);
+        assert_eq!(clean[0].name, "Routine");
+        assert_eq!(clean[1].name, "Mine");
+        assert_eq!(clean[1].routine.steps.len(), 1);
+        assert_eq!(clean[1].routine.rounds, 2);
     }
 }

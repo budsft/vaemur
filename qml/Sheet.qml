@@ -77,11 +77,13 @@ Item {
             contentHeight: loader.item ? loader.item.implicitHeight : 0
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: flickBar }
+            readonly property bool overflows: contentHeight > height + 1
 
+            // Leaves the scroll bar its own lane when the page is too tall.
             Loader {
                 id: loader
-                width: flick.width
+                width: flick.width - (flick.overflows ? flickBar.width + 4 : 0)
                 height: item ? item.implicitHeight : 0
             }
         }

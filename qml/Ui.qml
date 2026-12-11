@@ -55,6 +55,8 @@ QtObject {
 
     /// The Settings section last shown (for this session).
     property int settingsSection: 0
+    /// The tab shown in the timer and template editors.
+    property int editorTab: 0
 
     /// The layer a dragged timer floats in (set by Main).
     property Item dragLayer: null

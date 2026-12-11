@@ -6,7 +6,9 @@ vaemur (0.2.0) unstable; urgency=medium
   * Sixteen synthesized chimes that ring until dismissed; Dismiss on the
     notification.
   * Routines: steps in sequence (breathing, meditation, stretching,
-    Pomodoro), with a Breath shape; +1/+5 min snooze on notifications.
+    Pomodoro), with a Breath shape, editable in Settings; +1/+5 min snooze
+    on notifications.
+  * Timer and template editors in tabs.
   * Drag timers to reorder them or move them between groups.
   * Group sidebar layout; Settings in sections.
 

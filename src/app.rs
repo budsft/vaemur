@@ -1003,6 +1003,23 @@ impl qobject::App {
                 "card_look" if crate::model::valid_card(&value, false) => s.card = value,
                 "notify" => s.notify = truthy,
                 "reduce_motion" => s.reduce_motion = truthy,
+                "routines" => match serde_json::from_str(&value) {
+                    Ok(list) => s.routines = crate::model::normalize_routines(list),
+                    Err(e) => {
+                        eprintln!("vaemur: bad routines: {e}");
+                        return;
+                    }
+                },
+                // Puts back the built-in routines that were deleted.
+                "restore_routines" => {
+                    for d in crate::model::default_routines() {
+                        if s.routines.len() < crate::model::MAX_SAVED_ROUTINES
+                            && !s.routines.iter().any(|r| r.name == d.name)
+                        {
+                            s.routines.push(d);
+                        }
+                    }
+                }
                 _ => {
                     eprintln!("vaemur: unknown setting {key}");
                     return;

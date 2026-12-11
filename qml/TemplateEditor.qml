@@ -5,16 +5,20 @@ import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
 // A group's timer template: what new timers in the group start from.
-ColumnLayout {
+EditorShell {
     id: page
 
     required property int groupIndex
     readonly property var g: Ui.groups[groupIndex] || Ui.fallbackGroup
     readonly property var tpl: g.template
 
-    signal done()
-    implicitWidth: 440
-    spacing: 10
+    title: "Timer template · " + g.name
+    icon: Util.iconSource(g.icon)
+    accent: g.accent
+    intro: "New timers in " + g.name + " start from this, and the N key adds one straight away."
+    tabs: [{ name: "Timer", icon: "chronometer" },
+           { name: "Look", icon: "preferences-desktop-theme" },
+           { name: "When done", icon: "preferences-desktop-notification-bell" }]
 
     function save(addTimer) {
         App.setTemplate(page.groupIndex, label.text, duration.valueMs, anim.value,
@@ -22,7 +26,8 @@ ColumnLayout {
         App.setTemplateChime(page.groupIndex, chime.value)
         App.setTemplateProgress(page.groupIndex, progressStyle.value)
         App.setTemplateCard(page.groupIndex, cardLook.value)
-        App.setTemplateRoutine(page.groupIndex, routineSwitch.checked ? routineLoader.item.json() : "")
+        App.setTemplateRoutine(page.groupIndex,
+                               routineSwitch.routine && routineLoader.item ? routineLoader.item.json() : "")
         if (addTimer) {
             App.currentGroup = page.groupIndex
             App.addTimer(page.groupIndex)
@@ -33,54 +38,56 @@ ColumnLayout {
     Keys.onReturnPressed: save(false)
     Keys.onEnterPressed: save(false)
 
-    SheetHeader {
-        title: "Timer template · " + page.g.name
-        icon: Util.iconSource(page.g.icon)
-        accent: page.g.accent
-    }
-
-    QQC2.Label {
-        Layout.fillWidth: true
-        Layout.bottomMargin: 4
-        wrapMode: Text.Wrap
-        opacity: 0.7
-        text: "New timers in " + page.g.name + " start from this, and the N key adds one straight away."
-    }
-
-    Kirigami.FormLayout {
-        Layout.fillWidth: true
-
-        QQC2.TextField {
-            id: label
-            Kirigami.FormData.label: "Timer name:"
-            placeholderText: "Timer"
-            text: page.tpl.label
-            Component.onCompleted: forceActiveFocus()
-        }
-        QQC2.Switch {
-            id: routineSwitch
-            Kirigami.FormData.label: "Routine:"
-            text: "New timers play steps in sequence"
-            checked: !!page.tpl.routine
+    // -- Timer -------------------------------------------------------------
+    ColumnLayout {
+        spacing: 14
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 10
+            rowSpacing: 10
+            QQC2.Label { text: "Timer name:"; Layout.alignment: Qt.AlignRight }
+            QQC2.TextField {
+                id: label
+                Layout.fillWidth: true
+                placeholderText: "Timer"
+                text: page.tpl.label
+                Component.onCompleted: forceActiveFocus()
+            }
+            QQC2.Label { text: "Kind:"; Layout.alignment: Qt.AlignRight }
+            TimerKind {
+                id: routineSwitch
+                routine: !!page.tpl.routine
+            }
+            QQC2.Label { text: "Start:"; Layout.alignment: Qt.AlignRight }
+            QQC2.Switch {
+                id: auto
+                text: "Right away when added"
+                checked: page.tpl.auto_start
+            }
         }
         DurationPicker {
             id: duration
-            visible: !routineSwitch.checked
-            Kirigami.FormData.label: "Duration:"
+            Layout.fillWidth: true
+            visible: !routineSwitch.routine
             initialMs: page.tpl.duration_ms
         }
         Loader {
             id: routineLoader
-            Kirigami.FormData.label: "Steps:"
             Layout.fillWidth: true
-            Layout.preferredWidth: 360
-            active: routineSwitch.checked
+            active: routineSwitch.routine
             visible: active
             sourceComponent: RoutineEditor {
                 initial: page.tpl.routine
+                saveName: label.text.trim() || page.g.name
                 onPresetPicked: name => { if (!label.text.trim().length) label.text = name }
             }
         }
+    }
+
+    // -- Look --------------------------------------------------------------
+    Kirigami.FormLayout {
+        wideMode: true
         AnimationPicker {
             id: anim
             Kirigami.FormData.label: "Start animation:"
@@ -100,19 +107,21 @@ ColumnLayout {
             Layout.fillWidth: true
             value: page.tpl.card || "inherit"
         }
-        QQC2.Switch {
-            id: auto
-            Kirigami.FormData.label: "Behavior:"
-            text: "Start right away"
-            checked: page.tpl.auto_start
-        }
+    }
+
+    // -- When done ---------------------------------------------------------
+    Kirigami.FormLayout {
+        wideMode: true
         QQC2.Switch {
             id: repeat
-            text: "Repeat when done"
+            Kirigami.FormData.label: "Repeat:"
+            enabled: !routineSwitch.routine
+            text: routineSwitch.routine ? "Set by the routine's rounds" : "Start again when done"
             checked: page.tpl.repeat
         }
         QQC2.Switch {
             id: sound
+            Kirigami.FormData.label: "Sound:"
             text: "Chime when done"
             checked: page.tpl.sound
         }
@@ -125,21 +134,19 @@ ColumnLayout {
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        Layout.topMargin: 6
-        Item { Layout.fillWidth: true }
-        QQC2.Button { text: "Cancel"; onClicked: page.done() }
+    buttons: [
+        Item { Layout.fillWidth: true },
+        QQC2.Button { text: "Cancel"; onClicked: page.done() },
         QQC2.Button {
             text: "Save & add timer"
             icon.name: "list-add"
             onClicked: page.save(true)
-        }
+        },
         QQC2.Button {
             text: "Save"
             icon.name: "dialog-ok-apply"
             highlighted: true
             onClicked: page.save(false)
         }
-    }
+    ]
 }

@@ -75,25 +75,16 @@ QtObject {
 
     // Routines to start from: [label, seconds] steps, rounds (0 = until
     // stopped).
-    readonly property var routinePresets: [
-        { name: "Pomodoro", hint: "Four focus sessions with short breaks, then a long one", rounds: 1,
-          steps: [["Focus", 1500], ["Short break", 300], ["Focus", 1500], ["Short break", 300],
-                  ["Focus", 1500], ["Short break", 300], ["Focus", 1500], ["Long break", 900]] },
-        { name: "Box breathing", hint: "In, hold, out, hold: four counts each", rounds: 6,
-          steps: [["Inhale", 4], ["Hold", 4], ["Exhale", 4], ["Hold", 4]] },
-        { name: "4-7-8 breathing", hint: "A calming breath before sleep", rounds: 4,
-          steps: [["Inhale", 4], ["Hold", 7], ["Exhale", 8]] },
-        { name: "Calm breathing", hint: "Slow, even breaths", rounds: 10,
-          steps: [["Inhale", 5], ["Exhale", 5]] },
-        { name: "Meditation", hint: "A bell to settle in, and one to come back", rounds: 1,
-          steps: [["Settle", 60], ["Meditate", 600], ["Return", 60]] },
-        { name: "Stretching", hint: "Hold each stretch, rest between", rounds: 8,
-          steps: [["Stretch", 30], ["Rest", 10]] },
-        { name: "HIIT", hint: "Hard work, short rest", rounds: 8,
-          steps: [["Work", 40], ["Rest", 20]] },
-        { name: "Eye breaks (20-20-20)", hint: "Every 20 minutes, look far away for 20 seconds", rounds: 0,
-          steps: [["Screen time", 1200], ["Look far away", 20]] }
-    ]
+    /// "4 steps × 6 · 1:36" for a routine ({steps:[{label,duration_ms}], rounds}).
+    function routineSummary(r) {
+        if (!r || !r.steps || !r.steps.length)
+            return "No steps"
+        const one = r.steps.reduce((sum, st) => sum + st.duration_ms, 0)
+        const n = r.steps.length + (r.steps.length === 1 ? " step" : " steps")
+        return r.rounds === 0 ? n + " · repeats · " + formatShort(one) + " a round"
+             : r.rounds > 1 ? n + " × " + r.rounds + " · " + formatShort(one * r.rounds)
+             : n + " · " + formatShort(one)
+    }
 
     /// "90", "1:30", "1m30s", "25m", "1h 5m", "0:00:45" -> ms; -1 if unreadable.
     /// A bare number is seconds.
