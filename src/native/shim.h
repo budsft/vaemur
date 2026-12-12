@@ -57,6 +57,10 @@ public:
     QString trayToolTip() const { return m_trayToolTip; }
     void setTrayToolTip(const QString &text);
 
+    /// The timers the tray menu lists ("label\tendMs\tstep" lines, endMs 0
+    /// for a finished one, step for a routine). Set when trayMenuAboutToShow asks for them.
+    Q_INVOKABLE void setTrayTimers(const QString &lines) { m_trayTimers = lines; }
+
     /// Replaces this process with Vaemur started with `args`.
     void execSelf(const QStringList &args);
 
@@ -71,6 +75,10 @@ Q_SIGNALS:
     void ringingChanged();
     void chimeChanged();
     void trayActivated();
+    /// The tray menu is opening: call setTrayTimers with the current list.
+    void trayMenuAboutToShow();
+    /// Quit for real, from the tray menu.
+    void quitRequested();
     void trayVisibleChanged();
     void trayToolTipChanged();
 
@@ -81,11 +89,14 @@ private Q_SLOTS:
 private:
     void playChimeOnce();
     void stopChime();
+    void rebuildTrayMenu();
+    void onTrayMenuTriggered(int id);
 
     int m_timerFd = -1;
     QSocketNotifier *m_dueNotifier = nullptr;
     StatusNotifierItem *m_tray = nullptr;
     QString m_trayToolTip;
+    QString m_trayTimers;
     /// Our notifications: id -> the timer its Dismiss button acts on (-1
     /// for none).
     QHash<uint, int> m_notifications;

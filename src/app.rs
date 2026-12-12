@@ -158,6 +158,10 @@ pub mod qobject {
         /// The same for a group's template.
         #[qinvokable]
         fn set_template_routine(self: Pin<&mut App>, group: i32, json: &QString);
+        /// The timers the tray menu lists: "label\tendMs\tstep" lines,
+        /// finished ones (endMs 0) first, then running ones, soonest first.
+        #[qinvokable]
+        fn tray_timers(self: &App) -> QString;
         /// Adds time to a timer by id (a snooze from its notification).
         #[qinvokable]
         fn add_time_id(self: Pin<&mut App>, timer_id: i32, ms: f64);
@@ -723,6 +727,10 @@ impl qobject::App {
         }
         self.as_mut().refresh(false);
         self.persist();
+    }
+
+    pub fn tray_timers(&self) -> QString {
+        qs(&crate::background::tray_lines(&self.state))
     }
 
     pub fn add_time_id(self: Pin<&mut Self>, timer_id: i32, ms: f64) {

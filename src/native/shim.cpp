@@ -297,9 +297,64 @@ void Integration::setTrayVisible(bool visible)
         m_tray = new StatusNotifierItem(this);
         m_tray->setToolTip(m_trayToolTip);
         connect(m_tray, &StatusNotifierItem::activated, this, &Integration::trayActivated);
+        connect(m_tray->menu(), &DBusMenu::aboutToShow, this, &Integration::rebuildTrayMenu);
+        connect(m_tray->menu(), &DBusMenu::triggered, this, &Integration::onTrayMenuTriggered);
     }
+    if (visible)
+        rebuildTrayMenu();
     m_tray->setVisible(visible);
     Q_EMIT trayVisibleChanged();
+}
+
+namespace {
+enum TrayMenuId { MenuOpen = 1, MenuDismissAll, MenuQuit, MenuTimersSeparator, MenuQuitSeparator, MenuFirstTimer = 100 };
+}
+
+void Integration::rebuildTrayMenu()
+{
+    if (!m_tray)
+        return;
+    Q_EMIT trayMenuAboutToShow(); // the owner calls setTrayTimers now
+    QList<DBusMenu::Item> items;
+    items.append({MenuOpen, QStringLiteral("Open Vaemur"), QStringLiteral("window-restore"), true});
+    int done = 0, n = 0;
+    const QStringList lines = m_trayTimers.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    if (!lines.isEmpty())
+        items.append({MenuTimersSeparator, {}, {}, true});
+    for (const QString &line : lines) {
+        const QStringList parts = line.split(QLatin1Char('\t'));
+        const qint64 end = parts.value(1).toLongLong();
+        const QString step = parts.value(2);
+        QString text = parts.value(0);
+        if (!step.isEmpty()) {
+            text += QStringLiteral(" · ") + step; // a routine: its step ends soon
+        } else if (end > 0) {
+            text += QStringLiteral(" · ends ")
+                    + QLocale().toString(QDateTime::fromMSecsSinceEpoch(end).time(), QLocale::ShortFormat);
+        } else {
+            text += QStringLiteral(" · done");
+            ++done;
+        }
+        // Each opens the window, where the timer is.
+        items.append({MenuFirstTimer + n++, text,
+                      end > 0 ? QStringLiteral("chronometer") : QStringLiteral("notifications"), true});
+    }
+    if (done > 0)
+        items.append({MenuDismissAll, done > 1 ? QStringLiteral("Dismiss all (%1)").arg(done) : QStringLiteral("Dismiss"),
+                      QStringLiteral("dialog-ok-apply"), true});
+    items.append({MenuQuitSeparator, {}, {}, true});
+    items.append({MenuQuit, QStringLiteral("Quit Vaemur"), QStringLiteral("application-exit"), true});
+    m_tray->menu()->setItems(items);
+}
+
+void Integration::onTrayMenuTriggered(int id)
+{
+    if (id == MenuDismissAll)
+        Q_EMIT dismissRequested(-1);
+    else if (id == MenuQuit)
+        Q_EMIT quitRequested();
+    else if (id == MenuOpen || id >= MenuFirstTimer)
+        Q_EMIT activateRequested();
 }
 
 void Integration::setTrayToolTip(const QString &text)
@@ -502,6 +557,13 @@ Background::Background(QObject *parent)
     connect(this, &Integration::due, this, &Background::processDue);
     connect(this, &Integration::activateRequested, this, &Background::openWindow);
     connect(this, &Integration::trayActivated, this, &Background::openWindow);
+    connect(this, &Integration::trayMenuAboutToShow, this, [this] { setTrayTimers(fromRust(bg_tray_timers())); });
+    connect(this, &Integration::quitRequested, this, [this] {
+        // Quit for real: no alerts until Vaemur starts again (the timers
+        // keep their end times, as with Ctrl+Q in the window).
+        setRinging(false);
+        QCoreApplication::quit();
+    });
     connect(this, &Integration::dismissRequested, this, [this](int timerId) {
         bg_dismiss(timerId);
         update(false);
@@ -587,7 +649,7 @@ int vaemurRunBackground()
 }
 
 // ===========================================================================
-// StatusNotifierItem
+// Tray: D-Bus types
 // ===========================================================================
 
 QDBusArgument &operator<<(QDBusArgument &arg, const SniPixmap &p)
@@ -639,12 +701,192 @@ static SniPixmap toSniPixmap(const QImage &source, int size)
     return p;
 }
 
+QDBusArgument &operator<<(QDBusArgument &arg, const DBusMenuLayout &l)
+{
+    arg.beginStructure();
+    arg << l.id << l.properties;
+    arg.beginArray(qMetaTypeId<QDBusVariant>());
+    for (const DBusMenuLayout &child : l.children)
+        arg << QDBusVariant(QVariant::fromValue(child));
+    arg.endArray();
+    arg.endStructure();
+    return arg;
+}
+
+const QDBusArgument &operator>>(const QDBusArgument &arg, DBusMenuLayout &l)
+{
+    arg.beginStructure();
+    arg >> l.id >> l.properties;
+    arg.beginArray();
+    l.children.clear();
+    while (!arg.atEnd()) {
+        QDBusVariant v;
+        arg >> v;
+        l.children.append(qdbus_cast<DBusMenuLayout>(v.variant()));
+    }
+    arg.endArray();
+    arg.endStructure();
+    return arg;
+}
+
+QDBusArgument &operator<<(QDBusArgument &arg, const DBusMenuItemProperties &p)
+{
+    arg.beginStructure();
+    arg << p.id << p.properties;
+    arg.endStructure();
+    return arg;
+}
+
+const QDBusArgument &operator>>(const QDBusArgument &arg, DBusMenuItemProperties &p)
+{
+    arg.beginStructure();
+    arg >> p.id >> p.properties;
+    arg.endStructure();
+    return arg;
+}
+
+QDBusArgument &operator<<(QDBusArgument &arg, const DBusMenuEvent &e)
+{
+    arg.beginStructure();
+    arg << e.id << e.eventId << e.data << e.timestamp;
+    arg.endStructure();
+    return arg;
+}
+
+const QDBusArgument &operator>>(const QDBusArgument &arg, DBusMenuEvent &e)
+{
+    arg.beginStructure();
+    arg >> e.id >> e.eventId >> e.data >> e.timestamp;
+    arg.endStructure();
+    return arg;
+}
+
+// ===========================================================================
+// DBusMenu: the tray's right-click menu
+// ===========================================================================
+
+DBusMenu::DBusMenu(QObject *parent)
+    : QObject(parent)
+{
+    qDBusRegisterMetaType<DBusMenuLayout>();
+    qDBusRegisterMetaType<DBusMenuItemProperties>();
+    qDBusRegisterMetaType<DBusMenuItemPropertiesList>();
+    qDBusRegisterMetaType<DBusMenuEvent>();
+    qDBusRegisterMetaType<DBusMenuEventList>();
+    new DBusMenuAdaptor(this);
+}
+
+void DBusMenu::setItems(const QList<Item> &items)
+{
+    m_items = items;
+    ++m_revision;
+    Q_EMIT LayoutUpdated(m_revision, 0);
+}
+
+QVariantMap DBusMenu::properties(int id) const
+{
+    if (id == 0)
+        return {{QStringLiteral("children-display"), QStringLiteral("submenu")}};
+    for (const Item &item : m_items) {
+        if (item.id != id)
+            continue;
+        if (item.label.isEmpty())
+            return {{QStringLiteral("type"), QStringLiteral("separator")}};
+        QVariantMap p;
+        // Underscores mark mnemonics in dbusmenu; a timer's name is literal.
+        p.insert(QStringLiteral("label"), QString(item.label).replace(QLatin1Char('_'), QStringLiteral("__")));
+        p.insert(QStringLiteral("enabled"), item.enabled);
+        if (!item.iconName.isEmpty())
+            p.insert(QStringLiteral("icon-name"), item.iconName);
+        return p;
+    }
+    return {};
+}
+
+DBusMenuLayout DBusMenu::layout() const
+{
+    DBusMenuLayout root;
+    root.properties = properties(0);
+    for (const Item &item : m_items)
+        root.children.append({item.id, properties(item.id), {}});
+    return root;
+}
+
+DBusMenuAdaptor::DBusMenuAdaptor(DBusMenu *menu)
+    : QDBusAbstractAdaptor(menu)
+    , m_menu(menu)
+{
+    setAutoRelaySignals(true);
+}
+
+uint DBusMenuAdaptor::GetLayout(int parentId, int, const QStringList &, DBusMenuLayout &layout)
+{
+    if (parentId == 0)
+        layout = m_menu->layout();
+    else
+        layout = {parentId, m_menu->properties(parentId), {}};
+    return m_menu->revision();
+}
+
+DBusMenuItemPropertiesList DBusMenuAdaptor::GetGroupProperties(const QList<int> &ids, const QStringList &)
+{
+    DBusMenuItemPropertiesList list;
+    for (int id : ids)
+        list.append({id, m_menu->properties(id)});
+    return list;
+}
+
+QDBusVariant DBusMenuAdaptor::GetProperty(int id, const QString &name)
+{
+    return QDBusVariant(m_menu->properties(id).value(name));
+}
+
+void DBusMenuAdaptor::Event(int id, const QString &eventId, const QDBusVariant &, uint)
+{
+    // Acted on a moment later, once the reply to this call has left: the
+    // handler may quit or replace the process, which would swallow it.
+    if (eventId == QLatin1String("clicked"))
+        QTimer::singleShot(150, m_menu, [menu = m_menu, id] { Q_EMIT menu->triggered(id); });
+}
+
+QList<int> DBusMenuAdaptor::EventGroup(const DBusMenuEventList &events)
+{
+    for (const DBusMenuEvent &e : events)
+        Event(e.id, e.eventId, e.data, e.timestamp);
+    return {};
+}
+
+bool DBusMenuAdaptor::AboutToShow(int id)
+{
+    if (id != 0)
+        return false;
+    const uint before = m_menu->revision();
+    Q_EMIT m_menu->aboutToShow(); // the owner refreshes the items now
+    return m_menu->revision() != before;
+}
+
+QList<int> DBusMenuAdaptor::AboutToShowGroup(const QList<int> &ids, QList<int> &idErrors)
+{
+    idErrors.clear();
+    QList<int> updates;
+    for (int id : ids) {
+        if (AboutToShow(id))
+            updates.append(id);
+    }
+    return updates;
+}
+
+// ===========================================================================
+// StatusNotifierItem
+// ===========================================================================
+
 StatusNotifierItem::StatusNotifierItem(QObject *parent)
     : QObject(parent)
 {
     qDBusRegisterMetaType<SniPixmap>();
     qDBusRegisterMetaType<SniPixmapList>();
     qDBusRegisterMetaType<SniToolTip>();
+    m_menu = new DBusMenu(this);
 
     const QImage logo(kLogo);
     if (!logo.isNull()) {
@@ -677,10 +919,12 @@ void StatusNotifierItem::setVisible(bool visible)
     auto bus = QDBusConnection::sessionBus();
     if (visible) {
         bus.registerObject(QStringLiteral("/StatusNotifierItem"), this, QDBusConnection::ExportAdaptors);
+        bus.registerObject(QStringLiteral("/MenuBar"), m_menu, QDBusConnection::ExportAdaptors);
         bus.registerService(m_service);
         registerWithWatcher();
     } else {
         bus.unregisterService(m_service);
+        bus.unregisterObject(QStringLiteral("/MenuBar"));
         bus.unregisterObject(QStringLiteral("/StatusNotifierItem"));
     }
 }
