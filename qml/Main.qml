@@ -177,6 +177,8 @@ Window {
         target: Native
         function onDue() { App.processDue() }
         function onActivateRequested() { root.showWindow() }
+        function onTrayMenuAboutToShow() { Native.setTrayTimers(App.trayTimers()) }
+        function onQuitRequested() { Ui.quit() }
         function onSnoozeRequested(timerId, ms) { App.addTimeId(timerId, ms) }
         function onDismissRequested(timerId) {
             if (timerId >= 0)

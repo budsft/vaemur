@@ -3,7 +3,7 @@
 
 pub use crate::background::{
     bg_dismiss, bg_featured, bg_next_due, bg_process_due, bg_ringing_chime, bg_ringing_count, bg_running_count,
-    bg_snooze,
+    bg_snooze, bg_tray_timers,
 };
 
 #[cxx_qt::bridge]
@@ -41,5 +41,8 @@ pub mod ffi {
         fn bg_snooze(id: i32, ms: i32);
         /// "label\tendMs" of the soonest running timer, or "".
         fn bg_featured() -> String;
+        /// The timers the tray menu lists: "label\tendMs\tstep" lines (endMs
+        /// 0 for a finished one, still ringing; step for a routine).
+        fn bg_tray_timers() -> String;
     }
 }

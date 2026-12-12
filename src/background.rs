@@ -116,6 +116,51 @@ pub fn bg_snooze(id: i32, ms: i32) {
     })
 }
 
+/// The most timers the tray menu lists.
+const TRAY_TIMERS: usize = 6;
+
+/// The timers the tray menu lists, one "label\tendMs\tstep" line each:
+/// finished ones first (endMs 0, still ringing), then running ones, soonest
+/// first. `step` is a running routine's current step (its end time is only
+/// the step's), and empty otherwise.
+pub fn tray_lines(s: &State) -> String {
+    let mut done = Vec::new();
+    let mut running = Vec::new();
+    for g in &s.groups {
+        for t in &g.timers {
+            let label = clean(if t.label.is_empty() { "Timer" } else { &t.label });
+            let step = t
+                .routine()
+                .map(|r| {
+                    let n = t.step.min(r.steps.len() - 1);
+                    let name = clean(&r.steps[n].label);
+                    if name.is_empty() {
+                        format!("Step {}", n + 1)
+                    } else {
+                        name
+                    }
+                })
+                .unwrap_or_default();
+            match t.state {
+                TimerState::Finished { .. } => done.push((label, 0, String::new())),
+                TimerState::Running { end_ms } => running.push((label, end_ms, step)),
+                _ => {}
+            }
+        }
+    }
+    running.sort_by_key(|&(_, end, _)| end);
+    done.into_iter()
+        .chain(running)
+        .take(TRAY_TIMERS)
+        .map(|(label, end, step)| format!("{label}\t{end}\t{step}"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+pub fn bg_tray_timers() -> String {
+    with_state(|s| tray_lines(s))
+}
+
 pub fn bg_featured() -> String {
     with_state(|s| match s.featured() {
         Some((g, t)) => {
@@ -134,7 +179,47 @@ pub fn bg_featured() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::finished_text;
+    use super::{finished_text, tray_lines};
+    use crate::model::{State, TimerState};
+
+    #[test]
+    fn tray_lists_ringing_then_soonest_running() {
+        let mut s = State::default();
+        for g in &mut s.groups {
+            g.timers.clear();
+        }
+        let a = s
+            .add_timer(0, "Bread", 60_000, Default::default(), false, true)
+            .unwrap();
+        let b = s
+            .add_timer(0, "Tea\tbag", 60_000, Default::default(), false, true)
+            .unwrap();
+        let c = s.add_timer(0, "", 60_000, Default::default(), false, true).unwrap();
+        s.add_timer(0, "Idle", 60_000, Default::default(), false, true).unwrap();
+        s.groups[0].timers[a].state = TimerState::Running { end_ms: 9_000 };
+        s.groups[0].timers[b].state = TimerState::Running { end_ms: 5_000 };
+        s.groups[0].timers[c].state = TimerState::Finished { at_ms: 1_000 };
+        assert_eq!(tray_lines(&s), "Timer\t0\t\nTea bag\t5000\t\nBread\t9000\t");
+        // A routine shows its step, not just when the step ends.
+        let steps = vec![crate::model::Step {
+            label: "Inhale".into(),
+            duration_ms: 4_000,
+        }];
+        let routine = crate::model::Routine {
+            steps,
+            rounds: 2,
+            cue: true,
+        };
+        s.groups[0].timers[a].routine = Some(routine);
+        assert!(tray_lines(&s).ends_with("Bread\t9000\tInhale"), "{}", tray_lines(&s));
+        for i in 0..8 {
+            let t = s
+                .add_timer(1, &format!("R{i}"), 60_000, Default::default(), false, true)
+                .unwrap();
+            s.groups[1].timers[t].state = TimerState::Running { end_ms: 20_000 + i };
+        }
+        assert_eq!(tray_lines(&s).lines().count(), 6, "the menu stays short");
+    }
 
     #[test]
     fn notification_text() {
