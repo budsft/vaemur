@@ -1,6 +1,6 @@
 # Maintainer: budsft
 pkgname=vaemur
-pkgver=0.2.1
+pkgver=0.2.2
 pkgrel=1
 pkgdesc="Light, elegant timers for KDE Plasma"
 arch=('x86_64' 'aarch64')

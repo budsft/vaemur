@@ -69,6 +69,14 @@
     <binary>vaemur</binary>
   </provides>
   <releases>
+    <release version="0.2.2" date="2026-12-11">
+      <description>
+        <p>A menu on the tray icon:</p>
+        <ul>
+          <li>Right-click the tray icon to open Vaemur, see the timers ringing and running and when they end, dismiss finished ones, or quit</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-11">
       <description>
         <p>Livelier digits and colors of your own:</p>

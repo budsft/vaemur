@@ -1,3 +1,11 @@
+vaemur (0.2.2) unstable; urgency=medium
+
+  * Right-click the tray icon for a menu: open Vaemur, the timers ringing
+    and running with when they end, Dismiss (or Dismiss all) and Quit. It
+    works with the window open and in the background mode.
+
+ -- budsft <budsft@users.noreply.github.com>  Fri, 11 Dec 2026 17:19:23 -0700
+
 vaemur (0.2.1) unstable; urgency=medium
 
   * Digit motion: the time's digits roll, flip, dissolve, drop, turn on a
