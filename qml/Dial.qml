@@ -69,7 +69,7 @@ Item {
     readonly property bool glides: running && settled && Ui.motion > 0 && endMs > 0 && spanMs > 0
                                    && 1000 / spanMs * steps * 2 >= 20
     function glide() {
-        if (!glides)
+        if (!glides || refilling)
             return false
         const left = endMs - Date.now()
         if (left <= 0)
@@ -80,15 +80,65 @@ Item {
         d = Math.min(d, left)
         ease.stop()
         ease.from = shownFraction
-        ease.to = Math.max(0, (left - d) / spanMs)
+        ease.to = Math.max(0, Math.min(1, (left - d) / spanMs))
         ease.duration = d
         ease.easing.type = Easing.Linear
         ease.start()
         return true
     }
     onGlidesChanged: if (glides) Qt.callLater(glide)
+    // The end moved without the arc's target changing (a start held for its
+    // animation, time added): glide toward the new end.
+    onEndMsChanged: if (glides) Qt.callLater(glide)
+
+    // The arc jumping up (a routine's next step or round, a repeat, a
+    // snooze) refills in one quick sweep, to the time on display: full at
+    // a step's first second, as its clock reads the whole step. The glide
+    // then drains that second's arc by the next tick, where ring and clock
+    // agree again. Gliding straight up instead took a whole second and
+    // never showed the arc full.
+    property bool refilling: false
+    readonly property int refillMs: 300
+    function refill() {
+        let to = target
+        if (glides) {
+            const shown = Util.secondsLeft(endMs - Date.now()) * 1000
+            to = Math.max(0, Math.min(1, shown / spanMs))
+        }
+        ease.stop()
+        refilling = true
+        ease.from = shownFraction
+        ease.to = to
+        ease.duration = refillMs
+        ease.easing.type = Easing.OutCubic
+        ease.start()
+    }
+    function refilled() {
+        if (!refilling)
+            return
+        refilling = false
+        if (glide())
+            return
+        if (Math.abs(target - shownFraction) * steps * 2 >= 1) {
+            ease.from = shownFraction
+            ease.to = target
+            ease.duration = 260
+            ease.easing.type = Easing.OutCubic
+            ease.start()
+        }
+    }
 
     onTargetChanged: {
+        // More than the clock running a little ahead of the arc explains.
+        const slack = Math.max(0.02, spanMs > 0 ? Math.min(0.5, 300 / spanMs) : 0)
+        const jumpPx = (target - shownFraction) * steps * 2
+        if (settled && running && Ui.motion > 0 && jumpPx >= 6 && target - shownFraction > slack) {
+            refill()
+            return
+        }
+        // Mid-sweep, the sweep's end hands over to the glide or the target.
+        if (refilling)
+            return
         if (glide())
             return
         // Running out: the ring drains all the way rather than snapping.
@@ -121,6 +171,7 @@ Item {
         id: ease
         target: dial
         property: "shownFraction"
+        onFinished: dial.refilled()
     }
 
     // A timer that just ran out lands first: the time reads 0:00 while the
