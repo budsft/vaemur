@@ -138,6 +138,13 @@ fn default_digits() -> String {
     "roll".into()
 }
 
+/// How thick the progress rings are.
+pub const RING_WEIGHTS: &[&str] = &["thin", "medium", "thick"];
+
+pub fn valid_ring_weight(weight: &str) -> bool {
+    RING_WEIGHTS.contains(&weight)
+}
+
 /// How a ring's arc ends: cut square, slightly rounded, round, or fading out.
 pub const RING_ENDS: &[&str] = &["flat", "soft", "round", "fade"];
 
@@ -589,6 +596,8 @@ pub struct Settings {
     pub show_in_taskbar: bool,
     pub keep_above_mini: bool,
     pub smooth_ring: bool,
+    /// How thick the progress rings are: one of `RING_WEIGHTS`.
+    pub ring_weight: String,
     /// How the Classic ring's arc ends: one of `RING_ENDS`.
     pub ring_ends: String,
     /// How the animated rings' arcs end: one of `RING_ENDS`.
@@ -656,6 +665,7 @@ impl Default for Settings {
             show_in_taskbar: true,
             keep_above_mini: true,
             smooth_ring: false,
+            ring_weight: "medium".into(),
             ring_ends: "flat".into(),
             animated_ring_ends: "round".into(),
             sound: true,
@@ -802,6 +812,9 @@ impl State {
         }
         if !valid_card(&self.settings.card, false) {
             self.settings.card = default_card();
+        }
+        if !valid_ring_weight(&self.settings.ring_weight) {
+            self.settings.ring_weight = "medium".into();
         }
         if !valid_ring_ends(&self.settings.ring_ends) {
             self.settings.ring_ends = "flat".into();
@@ -1512,6 +1525,18 @@ mod tests {
         assert_eq!(s.groups.len(), 4);
         assert_eq!(s.groups[2].name, "Study");
         assert_eq!(s.groups[2].template.duration_ms, 25 * 60_000);
+    }
+
+    #[test]
+    fn ring_weight_defaults_to_medium_and_unknown_ones_are_reset() {
+        let mut s = state();
+        assert_eq!(s.settings.ring_weight, "medium");
+        s.settings.ring_weight = "thick".into();
+        s.normalize();
+        assert_eq!(s.settings.ring_weight, "thick");
+        s.settings.ring_weight = "heavy".into();
+        s.normalize();
+        assert_eq!(s.settings.ring_weight, "medium");
     }
 
     #[test]

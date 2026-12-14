@@ -17,6 +17,7 @@ QtObject {
     readonly property color accent: group.accent
     readonly property var featured: JSON.parse(App.featuredJson)
     readonly property real cardScale: Util.cardScales[settings.card_size] || 1
+    readonly property var ringWeight: Util.ringWeight(settings.ring_weight)
     /// The interface size this window started with: Qt applies a new one
     /// only on restart (Native.restart).
     property int appliedInterfaceSize: 100

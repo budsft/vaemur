@@ -6,8 +6,9 @@ void main() {
 
     float t = time;   // never scale time: the clock itself holds still when paused
     float A = g.a * TAU;
-    float outerOff = (0.32 * sin(A * 9.0 - t * 2.2) + 0.18 * sin(A * 15.0 + t * 1.5)) * thickness;
-    float innerOff = (0.22 * sin(A * 11.0 + t * 1.8) + 0.12 * sin(A * 6.0 - t * 1.1)) * thickness;
+    // Waves as tall as the band is wide, so a thin band never folds over.
+    float outerOff = (0.32 * sin(A * 9.0 - t * 2.2) + 0.18 * sin(A * 15.0 + t * 1.5)) * band;
+    float innerOff = (0.22 * sin(A * 11.0 + t * 1.8) + 0.12 * sin(A * 6.0 - t * 1.1)) * band;
     float outerR = g.R + g.ht * 1.15 + outerOff;
     float innerR = g.R - g.ht * 1.0 + innerOff;
 

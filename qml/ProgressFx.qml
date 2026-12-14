@@ -15,6 +15,7 @@ ShaderEffect {
     property color trackColor: "#20808080"
     property real progress: 1
     property real thickness: 8
+    property real band: thickness
     property real pad: 24
     readonly property real size: Math.min(width, height)
     /// Moving (a running timer, motion allowed).

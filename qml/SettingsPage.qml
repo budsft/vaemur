@@ -162,14 +162,16 @@ Item {
         }
     }
 
-    // Buttons for how a ring's arc ends, each showing a small ring.
-    component EndsChoice: RowLayout {
+    // Buttons for a ring setting (its ends or thickness), each showing a
+    // small ring drawn that way.
+    component RingChoice: RowLayout {
         id: endsChoice
         required property string key
         required property string fallback
+        required property var choices
         spacing: 0
         Repeater {
-            model: Util.ringEnds
+            model: endsChoice.choices
             QQC2.Button {
                 id: endsButton
                 required property var modelData
@@ -184,9 +186,9 @@ Item {
                         Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
                         color: Ui.accent
                         trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.12)
-                        thickness: Math.round(width * 0.2)
+                        thickness: Math.round(width * 0.2 * (endsButton.modelData.band || Ui.ringWeight.band))
                         progress: 0.7
-                        ends: endsButton.modelData.key
+                        ends: endsButton.modelData.band ? (page.s.ring_ends || "flat") : endsButton.modelData.key
                     }
                     QQC2.Label {
                         text: endsButton.text
@@ -325,11 +327,14 @@ Item {
                 columns: 3
                 columnSpacing: Kirigami.Units.smallSpacing
                 rowSpacing: Kirigami.Units.smallSpacing
+                QQC2.Label { text: "Ring thickness:" }
+                RingChoice { key: "ring_weight"; fallback: "medium"; choices: Util.ringWeights }
+                Item { Layout.fillWidth: true }
                 QQC2.Label { text: "Classic ring ends:" }
-                EndsChoice { key: "ring_ends"; fallback: "flat" }
+                RingChoice { key: "ring_ends"; fallback: "flat"; choices: Util.ringEnds }
                 Item { Layout.fillWidth: true }
                 QQC2.Label { text: "Animated ring ends:" }
-                EndsChoice { key: "animated_ring_ends"; fallback: "round" }
+                RingChoice { key: "animated_ring_ends"; fallback: "round"; choices: Util.ringEnds }
                 Item { Layout.fillWidth: true }
             }
             QQC2.Switch {

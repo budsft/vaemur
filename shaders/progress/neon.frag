@@ -38,7 +38,7 @@ void main() {
     // Ghost rings in the shifted hue, swaying, fading out toward the ends.
     for (int k = 0; k < 2; k++) {
         float sgn = k == 0 ? 1.0 : -1.0;
-        float off = sgn * thickness * (1.15 + 0.25 * sin(g.a * TAU * 3.0 + time * 1.7 * sgn));
+        float off = sgn * (g.ht + thickness * (0.65 + 0.25 * sin(g.a * TAU * 3.0 + time * 1.7 * sgn)));
         float gd = abs(g.r - (g.R + off));
         float ghost = exp(-gd * gd / 1.2) * 0.55 + exp(-gd / thickness) * 0.12;
         col = over(col, glowc(k == 0 ? color2.rgb : mix(color2.rgb, vec3(1.0, 0.2, 0.8), 0.5),

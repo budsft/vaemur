@@ -16,7 +16,7 @@ void main() {
 
     vec3 c = mix(color.rgb * 0.55, color2.rgb, v);
     c += vec3(pow(v, 5.0)) * 0.9;                       // white-hot ridges
-    float edge = 1.0 - pow(clamp(abs(g.u) / 0.7, 0.0, 1.0), 4.0);
+    float edge = 1.0 - pow(clamp(abs(g.r - g.R) / w, 0.0, 1.0), 4.0);
     vec4 band = vec4(c, 1.0) * fill * mix(0.75, 1.0, edge);
     col = over(col, band);
 
