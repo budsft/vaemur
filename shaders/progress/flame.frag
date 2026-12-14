@@ -6,7 +6,7 @@ void main() {
     if (g.pr <= 0.0005 || g.u > 4.5 || g.u < -1.0) { fragColor = col * qt_Opacity; return; }
 
     float t = time;   // never scale time: the clock itself holds still when paused
-    float uo = g.u + 0.5;                       // 0 at the ring's inner edge
+    float uo = (g.r - g.R + g.ht) / thickness;  // 0 at the ring's inner edge
     float per = 48.0;
     // Turbulence rising outward, warped by a slower layer.
     float n = pfbm(vec2(g.a * per, uo * 2.2 - t * 3.0), per);

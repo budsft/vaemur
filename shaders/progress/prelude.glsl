@@ -11,7 +11,8 @@ layout(std140, binding = 0) uniform buf {
     vec4 color2;      // hue-shifted accent, premultiplied
     vec4 trackColor;  // premultiplied
     float progress;   // 0..1 of the circle filled
-    float thickness;  // ring width, px
+    float thickness;  // effect size, px: a ring width at Thick
+    float band;       // the ring's own width, px (thinner when set so)
     float size;       // item size, px (square)
     float pad;        // px around the dial
     float time;       // seconds
@@ -76,8 +77,8 @@ Ring ring() {
     Ring g;
     g.p = (qt_TexCoord0 - 0.5) * size;
     g.r = length(g.p);
-    g.R = size * 0.5 - pad - thickness * 0.5 - 1.0;
-    g.ht = thickness * 0.5;
+    g.R = size * 0.5 - pad - band * 0.5 - 1.0;
+    g.ht = band * 0.5;
     g.a = atan(g.p.x, -g.p.y) / TAU;
     if (g.a < 0.0) g.a += 1.0;
     g.pr = clamp(progress, 0.0, 1.0);
