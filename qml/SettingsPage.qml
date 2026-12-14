@@ -286,6 +286,45 @@ Item {
                 value: page.s.progress || "classic"
                 onPicked: key => Ui.setSetting("progress", key)
             }
+            RowLayout {
+                width: parent.width
+                spacing: Kirigami.Units.smallSpacing
+                QQC2.Label {
+                    text: "Classic ring ends:"
+                }
+                RowLayout {
+                    spacing: 0
+                    Repeater {
+                        model: [{ key: "flat", name: "Flat" },
+                                { key: "soft", name: "Soft" },
+                                { key: "round", name: "Round" }]
+                        QQC2.Button {
+                            id: endsButton
+                            required property var modelData
+                            text: modelData.name
+                            checkable: true
+                            checked: (page.s.ring_ends || "flat") === modelData.key
+                            onClicked: Ui.setSetting("ring_ends", modelData.key)
+                            contentItem: RowLayout {
+                                spacing: Kirigami.Units.smallSpacing
+                                ProgressRing {
+                                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                                    color: Ui.accent
+                                    trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.12)
+                                    thickness: Math.round(width * 0.2)
+                                    progress: 0.7
+                                    ends: endsButton.modelData.key
+                                }
+                                QQC2.Label {
+                                    text: endsButton.text
+                                }
+                            }
+                        }
+                    }
+                }
+                Item { Layout.fillWidth: true }
+            }
             QQC2.Switch {
                 width: parent.width
                 text: "Smooth Classic ring (redraws continuously)"

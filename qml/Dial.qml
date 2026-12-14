@@ -171,6 +171,7 @@ Item {
             thickness: dial.thickness
             progress: (dial.showFinished ? 1 : dial.shownFraction) * sa.reveal
             glow: dial.running ? 0.45 : 0
+            ends: Ui.settings.ring_ends || "flat"
         }
 
         // A shape fills the dial, or its top part when the time sits below.
