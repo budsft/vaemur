@@ -86,17 +86,18 @@ Item {
     onGlidesChanged: if (glides) Qt.callLater(glide)
 
     // The arc jumping up (a routine's next step or round, a repeat, a
-    // snooze) refills in one quick sweep. It lands where the timer will be
-    // when the sweep ends, so the glide (or the next step) carries on from
-    // there without a jump; gliding straight up instead took a whole second
-    // and never showed the arc full.
+    // snooze) refills in one quick sweep, to the time on display: full at
+    // a step's first second, as its clock reads the whole step. The glide
+    // then drains that second's arc by the next tick, where ring and clock
+    // agree again. Gliding straight up instead took a whole second and
+    // never showed the arc full.
     property bool refilling: false
-    readonly property int refillMs: 380
+    readonly property int refillMs: 300
     function refill() {
         let to = target
         if (glides) {
-            const left = endMs - Date.now() - refillMs
-            to = Math.max(0, Math.min(1, left / spanMs))
+            const shown = Util.secondsLeft(endMs - Date.now()) * 1000
+            to = Math.max(0, Math.min(1, shown / spanMs))
         }
         ease.stop()
         refilling = true
