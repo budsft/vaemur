@@ -47,7 +47,9 @@ Item {
     readonly property bool running: timerState === 1
     readonly property bool paused: timerState === 2
     readonly property bool finished: timerState === 3
-    readonly property double leftMs: running ? Math.max(0, endMs - Clock.now) : (finished ? 0 : remainingMs)
+    // Held for its start animation, a run has more than its span left.
+    readonly property double leftMs: running ? Math.max(0, Math.min(spanMs > 0 ? spanMs : Infinity, endMs - Clock.now))
+                                             : (finished ? 0 : remainingMs)
     readonly property real fraction: idle ? 1 : (spanMs > 0 ? Math.min(1, leftMs / spanMs) : 0)
     readonly property string timeText: finished
         ? "+" + Util.formatSeconds((Clock.now - finishedAt) / 1000)
@@ -139,9 +141,14 @@ Item {
     function primary() { finished ? dismiss() : toggle() }
     function skipStep() { App.skipStep(group, index) }
 
+    // The timer counts from when its start animation ends, so the ring and
+    // the time start full instead of part-way down.
     function playStart() {
-        if (dialItem && running)
-            dialItem.startAnimation.play(animKind)
+        if (!dialItem || !running)
+            return
+        const ms = dialItem.startAnimation.play(animKind)
+        if (ms > 0)
+            App.holdStart(group, index, ms)
     }
 
     // Both roles change together; wait until all of them are applied.

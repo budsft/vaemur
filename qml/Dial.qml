@@ -80,13 +80,16 @@ Item {
         d = Math.min(d, left)
         ease.stop()
         ease.from = shownFraction
-        ease.to = Math.max(0, (left - d) / spanMs)
+        ease.to = Math.max(0, Math.min(1, (left - d) / spanMs))
         ease.duration = d
         ease.easing.type = Easing.Linear
         ease.start()
         return true
     }
     onGlidesChanged: if (glides) Qt.callLater(glide)
+    // The end moved without the arc's target changing (a start held for its
+    // animation, time added): glide toward the new end.
+    onEndMsChanged: if (glides) Qt.callLater(glide)
 
     // The arc jumping up (a routine's next step or round, a repeat, a
     // snooze) refills in one quick sweep, to the time on display: full at

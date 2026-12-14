@@ -516,11 +516,12 @@ impl Timer {
         }
     }
 
-    /// Milliseconds left at `now` (never negative; Finished is 0).
+    /// Milliseconds left at `now` (never negative; Finished is 0). A run
+    /// held for its start animation (`hold_start`) has its whole span left.
     pub fn remaining_at(&self, now: i64) -> i64 {
         match self.state {
             TimerState::Idle => self.step_duration(),
-            TimerState::Running { end_ms } => (end_ms - now).max(0),
+            TimerState::Running { end_ms } => (end_ms - now).clamp(0, self.span()),
             TimerState::Paused { remaining_ms } => remaining_ms,
             TimerState::Finished { .. } => 0,
         }
@@ -1221,12 +1222,33 @@ impl State {
         true
     }
 
+    /// Holds a run that has just started for its start animation (`ms`, at
+    /// most 3 s): it counts from when the animation ends, so the ring and
+    /// the time start full rather than part-way down. Once per start: a run
+    /// with more than its span left is already held.
+    pub fn hold_start(&mut self, g: usize, t: usize, ms: i64, now: i64) -> bool {
+        let Some(timer) = self.timer_mut(g, t) else {
+            return false;
+        };
+        let TimerState::Running { end_ms } = timer.state else {
+            return false;
+        };
+        let span = timer.span();
+        // Only right after a start, and only once.
+        if !(1..=3000).contains(&ms) || end_ms - now > span || span - (end_ms - now) > 1500 {
+            return false;
+        }
+        timer.state = TimerState::Running { end_ms: end_ms + ms };
+        true
+    }
+
     pub fn pause(&mut self, g: usize, t: usize, now: i64) -> bool {
         match self.timer_mut(g, t) {
             Some(timer) => match timer.state {
                 TimerState::Running { end_ms } => {
+                    let span = timer.span();
                     timer.state = TimerState::Paused {
-                        remaining_ms: (end_ms - now).max(0),
+                        remaining_ms: (end_ms - now).clamp(0, span),
                     };
                     true
                 }
@@ -1525,6 +1547,27 @@ mod tests {
         assert_eq!(s.groups.len(), 4);
         assert_eq!(s.groups[2].name, "Study");
         assert_eq!(s.groups[2].template.duration_ms, 25 * 60_000);
+    }
+
+    #[test]
+    fn hold_start_delays_a_fresh_run_once() {
+        let mut s = state();
+        let t = s.add_timer(0, "Box", 4000, AnimChoice::Random, false, true).unwrap();
+        assert!(!s.hold_start(0, t, 1400, 1000), "idle");
+        assert!(s.start(0, t, 1000));
+        assert!(s.hold_start(0, t, 1400, 1050));
+        assert_eq!(s.groups[0].timers[t].state, TimerState::Running { end_ms: 6400 });
+        assert!(!s.hold_start(0, t, 1400, 1100), "only once");
+        // The whole step is left during the hold, and after a pause too.
+        assert_eq!(s.groups[0].timers[t].remaining_at(1500), 4000);
+        assert!(s.pause(0, t, 1500));
+        assert_eq!(s.groups[0].timers[t].remaining_at(1500), 4000);
+        // Not long after a start, nor for more than 3 s.
+        assert!(s.start(0, t, 2000));
+        assert!(!s.hold_start(0, t, 1400, 4000), "half-way through");
+        let u = s.add_timer(0, "Tea", 60_000, AnimChoice::Random, false, true).unwrap();
+        assert!(s.start(0, u, 0));
+        assert!(!s.hold_start(0, u, 5000, 10));
     }
 
     #[test]

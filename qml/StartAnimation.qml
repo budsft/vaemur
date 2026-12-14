@@ -35,17 +35,19 @@ Item {
         constellation: "AnimConstellation.qml"
     })
 
+    /// Plays `kind`; returns how long it runs (ms), or 0 when nothing plays.
     function play(kind) {
         if (!kind || !files[kind] || Ui.motion <= 0)
-            return
+            return 0
         stop()
         host.seed = Math.random() * 1000
         host.t = 0
         loader.setSource(files[kind], { host: host })
         if (!loader.item)
-            return
+            return 0
         runner.duration = loader.item.duration * Math.min(2, Math.max(0.5, Ui.motion))
         runner.restart()
+        return runner.duration
     }
 
     function stop() {

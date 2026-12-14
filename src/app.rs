@@ -229,6 +229,12 @@ pub mod qobject {
         fn reset(self: Pin<&mut App>, group: i32, row: i32);
         #[qinvokable]
         fn add_time(self: Pin<&mut App>, group: i32, row: i32, ms: f64);
+        /// Holds a timer that just started for its start animation (ms).
+        #[qinvokable]
+        fn hold_start(self: Pin<&mut App>, group: i32, row: i32, ms: f64);
+        /// hold_start, by timer id.
+        #[qinvokable]
+        fn hold_start_id(self: Pin<&mut App>, timer_id: i32, ms: f64);
         #[qinvokable]
         fn dismiss(self: Pin<&mut App>, group: i32, row: i32);
         /// Starts every idle or paused timer in the group, or pauses them all
@@ -973,6 +979,17 @@ impl qobject::App {
 
     pub fn add_time(self: Pin<&mut Self>, group: i32, row: i32, ms: f64) {
         self.timer_action(group, row, |s, g, t, now| s.add_time(g, t, ms as i64, now));
+    }
+
+    pub fn hold_start(self: Pin<&mut Self>, group: i32, row: i32, ms: f64) {
+        self.timer_action(group, row, |s, g, t, now| s.hold_start(g, t, ms as i64, now));
+    }
+
+    pub fn hold_start_id(self: Pin<&mut Self>, timer_id: i32, ms: f64) {
+        let Some((g, t)) = u32::try_from(timer_id).ok().and_then(|id| self.state.find(id)) else {
+            return;
+        };
+        self.hold_start(g as i32, t as i32, ms);
     }
 
     pub fn dismiss(self: Pin<&mut Self>, group: i32, row: i32) {
