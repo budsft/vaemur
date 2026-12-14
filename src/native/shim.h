@@ -142,6 +142,9 @@ public:
     Q_INVOKABLE void devWheel(QObject *window, qreal x, qreal y, int deltaY);
     /// Hands running timers over to the lightweight background process.
     Q_INVOKABLE void enterBackground();
+    /// Starts Vaemur afresh in this process, so that settings Qt reads only
+    /// at startup (the interface size) apply. Timers carry on.
+    Q_INVOKABLE void restart();
 };
 
 class Background : public Integration

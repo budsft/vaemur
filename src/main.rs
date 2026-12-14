@@ -13,6 +13,35 @@ const USAGE: &str = "Usage: vaemur [--hidden] [--view mini|compact|regular|focus
   --version       print the version
   --help          print this help";
 
+/// Applies Settings › Interface size through `QT_SCALE_FACTOR`, which Qt
+/// reads only when the application starts (Settings offers a restart). Its
+/// 100% is `BASE_INTERFACE_SCALE`. A
+/// factor the user set in the environment wins. Vaemur re-executes itself
+/// (into the background and back, or to restart), keeping its environment,
+/// so the factor it set is also kept in `VAEMUR_SCALE_FACTOR` and replaced
+/// on each start.
+fn apply_interface_size() {
+    const OURS: &str = "VAEMUR_SCALE_FACTOR";
+    let current = std::env::var_os("QT_SCALE_FACTOR");
+    if current.is_some() && current != std::env::var_os(OURS) {
+        return;
+    }
+    let percent = store::interface_size(&store::default_path());
+    let scale = model::BASE_INTERFACE_SCALE * f64::from(percent) / 100.0;
+    // SAFETY: no other threads exist yet.
+    unsafe {
+        if (scale - 1.0).abs() < 1e-6 {
+            std::env::remove_var("QT_SCALE_FACTOR");
+            std::env::remove_var(OURS);
+        } else {
+            // Rounded, so 1.2 × 90% is "1.08" and not "1.0800000000000003".
+            let factor = ((scale * 1000.0).round() / 1000.0).to_string();
+            std::env::set_var("QT_SCALE_FACTOR", &factor);
+            std::env::set_var(OURS, &factor);
+        }
+    }
+}
+
 fn main() {
     let mut hidden = false;
     let mut view = String::new();
@@ -56,6 +85,8 @@ fn main() {
         // SAFETY: no other threads exist yet.
         unsafe { std::env::set_var("QT_QUICK_CONTROLS_STYLE", "org.kde.breeze") };
     }
+
+    apply_interface_size();
 
     let mut app = QGuiApplication::new();
     if let Some(mut a) = app.as_mut() {

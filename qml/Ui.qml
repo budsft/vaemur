@@ -17,6 +17,10 @@ QtObject {
     readonly property color accent: group.accent
     readonly property var featured: JSON.parse(App.featuredJson)
     readonly property real cardScale: Util.cardScales[settings.card_size] || 1
+    /// The interface size this window started with: Qt applies a new one
+    /// only on restart (Native.restart).
+    property int appliedInterfaceSize: 100
+    Component.onCompleted: appliedInterfaceSize = settings.interface_size
     /// The gray drawn for "no color": between the theme's text and
     /// background (set by Main), so it suits light and dark themes.
     property color neutral: "#7c7f83"

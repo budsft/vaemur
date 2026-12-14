@@ -536,6 +536,11 @@ void Native::enterBackground()
     execSelf({QStringLiteral("--background")});
 }
 
+void Native::restart()
+{
+    execSelf({});
+}
+
 bool vaemurNativeInit(const QString &startView)
 {
     auto bus = QDBusConnection::sessionBus();
