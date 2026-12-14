@@ -211,12 +211,10 @@ Item {
                 Kirigami.FormData.label: "Interface size:"
                 spacing: 0
                 Repeater {
-                    model: [75, 90, 100, 110, 125, 150]
+                    model: [80, 90, 100, 110, 120]
                     QQC2.Button {
                         required property int modelData
                         text: modelData + "%"
-                        // Narrower than the style's minimum, so six fit.
-                        implicitWidth: implicitContentWidth + leftPadding + rightPadding + Kirigami.Units.smallSpacing * 2
                         checkable: true
                         checked: page.s.interface_size === modelData
                         onClicked: Ui.setSetting("interface_size", modelData)

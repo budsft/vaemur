@@ -89,11 +89,11 @@ mod tests {
         let path = dir.join("state.json");
         assert_eq!(interface_size(&path), 100);
         let mut s = State::default();
-        s.settings.interface_size = 125;
+        s.settings.interface_size = 90;
         save(&path, &s).unwrap();
-        assert_eq!(interface_size(&path), 125);
+        assert_eq!(interface_size(&path), 90);
         fs::write(&path, br#"{"settings":{"interface_size":900}}"#).unwrap();
-        assert_eq!(interface_size(&path), 150);
+        assert_eq!(interface_size(&path), 120);
         fs::write(&path, b"{ not json").unwrap();
         assert_eq!(interface_size(&path), 100);
         assert!(path.exists(), "left for load() to set aside");

@@ -574,7 +574,8 @@ pub struct Settings {
     /// 0 = small, 1 = medium, 2 = large
     pub card_size: u8,
     /// The whole interface's size in percent, on top of the display's
-    /// scale. Applied at startup (see `main.rs`).
+    /// scale; 100 is `BASE_INTERFACE_SCALE`. Applied at startup (see
+    /// `main.rs`).
     pub interface_size: u32,
     /// Where the group tabs go: "top" or "left".
     pub tabs: String,
@@ -603,7 +604,12 @@ pub struct Settings {
 }
 
 /// The interface sizes Settings accepts, in percent.
-pub const INTERFACE_SIZES: std::ops::RangeInclusive<u32> = 75..=150;
+pub const INTERFACE_SIZES: std::ops::RangeInclusive<u32> = 80..=120;
+
+/// Vaemur is designed to be seen a little larger than Qt draws it: its
+/// 100% interface size is this scale factor, and the setting shrinks or
+/// enlarges the window from there.
+pub const BASE_INTERFACE_SCALE: f64 = 1.2;
 
 /// Keeps an interface size in range.
 pub fn clamp_interface_size(percent: u32) -> u32 {
