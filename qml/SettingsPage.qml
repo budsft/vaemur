@@ -207,6 +207,31 @@ Item {
                     }
                 }
             }
+            RowLayout {
+                Kirigami.FormData.label: "Interface size:"
+                spacing: 0
+                Repeater {
+                    model: [75, 90, 100, 110, 125, 150]
+                    QQC2.Button {
+                        required property int modelData
+                        text: modelData + "%"
+                        // Narrower than the style's minimum, so six fit.
+                        implicitWidth: implicitContentWidth + leftPadding + rightPadding + Kirigami.Units.smallSpacing * 2
+                        checkable: true
+                        checked: page.s.interface_size === modelData
+                        onClicked: Ui.setSetting("interface_size", modelData)
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        QQC2.ToolTip.text: "Makes all of Vaemur smaller or larger, on top of the display's scale."
+                    }
+                }
+            }
+            QQC2.Button {
+                visible: page.s.interface_size !== Ui.appliedInterfaceSize
+                text: "Restart to apply"
+                icon.name: "view-refresh"
+                onClicked: Native.restart()
+            }
 
             Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Window" }
             QQC2.Switch {

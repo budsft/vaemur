@@ -13,6 +13,32 @@ const USAGE: &str = "Usage: vaemur [--hidden] [--view mini|compact|regular|focus
   --version       print the version
   --help          print this help";
 
+/// Applies Settings › Interface size through `QT_SCALE_FACTOR`, which Qt
+/// reads only when the application starts (Settings offers a restart). A
+/// factor the user set in the environment wins. Vaemur re-executes itself
+/// (into the background and back, or to restart), keeping its environment,
+/// so the factor it set is also kept in `VAEMUR_SCALE_FACTOR` and replaced
+/// on each start.
+fn apply_interface_size() {
+    const OURS: &str = "VAEMUR_SCALE_FACTOR";
+    let current = std::env::var_os("QT_SCALE_FACTOR");
+    if current.is_some() && current != std::env::var_os(OURS) {
+        return;
+    }
+    let percent = store::interface_size(&store::default_path());
+    // SAFETY: no other threads exist yet.
+    unsafe {
+        if percent == 100 {
+            std::env::remove_var("QT_SCALE_FACTOR");
+            std::env::remove_var(OURS);
+        } else {
+            let factor = (f64::from(percent) / 100.0).to_string();
+            std::env::set_var("QT_SCALE_FACTOR", &factor);
+            std::env::set_var(OURS, &factor);
+        }
+    }
+}
+
 fn main() {
     let mut hidden = false;
     let mut view = String::new();
@@ -56,6 +82,8 @@ fn main() {
         // SAFETY: no other threads exist yet.
         unsafe { std::env::set_var("QT_QUICK_CONTROLS_STYLE", "org.kde.breeze") };
     }
+
+    apply_interface_size();
 
     let mut app = QGuiApplication::new();
     if let Some(mut a) = app.as_mut() {

@@ -573,6 +573,9 @@ pub struct Settings {
     pub view: String,
     /// 0 = small, 1 = medium, 2 = large
     pub card_size: u8,
+    /// The whole interface's size in percent, on top of the display's
+    /// scale. Applied at startup (see `main.rs`).
+    pub interface_size: u32,
     /// Where the group tabs go: "top" or "left".
     pub tabs: String,
     pub show_in_taskbar: bool,
@@ -599,6 +602,14 @@ pub struct Settings {
     pub durations: Vec<u32>,
 }
 
+/// The interface sizes Settings accepts, in percent.
+pub const INTERFACE_SIZES: std::ops::RangeInclusive<u32> = 75..=150;
+
+/// Keeps an interface size in range.
+pub fn clamp_interface_size(percent: u32) -> u32 {
+    percent.clamp(*INTERFACE_SIZES.start(), *INTERFACE_SIZES.end())
+}
+
 /// The most duration presets Settings keeps.
 pub const MAX_DURATIONS: usize = 24;
 
@@ -623,6 +634,7 @@ impl Default for Settings {
             animation: AnimChoice::Random,
             view: "regular".into(),
             card_size: 1,
+            interface_size: 100,
             tabs: "top".into(),
             show_in_taskbar: true,
             keep_above_mini: true,
@@ -753,6 +765,7 @@ impl State {
         if self.settings.card_size > 2 {
             self.settings.card_size = 1;
         }
+        self.settings.interface_size = clamp_interface_size(self.settings.interface_size);
         if !matches!(self.settings.view.as_str(), "mini" | "compact" | "regular" | "focus") {
             self.settings.view = "regular".into();
         }

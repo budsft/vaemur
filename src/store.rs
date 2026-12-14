@@ -33,6 +33,18 @@ pub fn load(path: &Path) -> State {
     state
 }
 
+/// The interface size (percent) saved in the state file, read before Qt
+/// starts. Reads only that one value, and leaves an unreadable file for
+/// `load` to deal with.
+pub fn interface_size(path: &Path) -> u32 {
+    let size = fs::read(path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .and_then(|v| v.pointer("/settings/interface_size")?.as_u64())
+        .map_or(100, |n| u32::try_from(n).unwrap_or(u32::MAX));
+    crate::model::clamp_interface_size(size)
+}
+
 pub fn save(path: &Path, state: &State) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
@@ -68,6 +80,23 @@ mod tests {
         let back = load(&path);
         assert_eq!(back.groups[1].timers[0].label, "Eggs");
         assert_eq!(back.groups, s.groups);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn interface_size_before_startup() {
+        let dir = tmpdir("size");
+        let path = dir.join("state.json");
+        assert_eq!(interface_size(&path), 100);
+        let mut s = State::default();
+        s.settings.interface_size = 125;
+        save(&path, &s).unwrap();
+        assert_eq!(interface_size(&path), 125);
+        fs::write(&path, br#"{"settings":{"interface_size":900}}"#).unwrap();
+        assert_eq!(interface_size(&path), 150);
+        fs::write(&path, b"{ not json").unwrap();
+        assert_eq!(interface_size(&path), 100);
+        assert!(path.exists(), "left for load() to set aside");
         let _ = fs::remove_dir_all(dir);
     }
 

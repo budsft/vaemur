@@ -1054,6 +1054,10 @@ impl qobject::App {
                 "view" if matches!(value.as_str(), "mini" | "compact" | "regular" | "focus") => s.view = value,
                 "tabs" if matches!(value.as_str(), "top" | "left") => s.tabs = value,
                 "card_size" => s.card_size = value.parse::<u8>().unwrap_or(1).min(2),
+                "interface_size" => match value.parse::<u32>() {
+                    Ok(percent) => s.interface_size = crate::model::clamp_interface_size(percent),
+                    Err(_) => return,
+                },
                 "show_in_taskbar" => s.show_in_taskbar = truthy,
                 "keep_above_mini" => s.keep_above_mini = truthy,
                 "smooth_ring" => s.smooth_ring = truthy,
