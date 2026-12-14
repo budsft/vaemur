@@ -9,7 +9,7 @@ void main() {
     float per = 18.0;
     float curtain = smoothstep(0.25, 0.7, pfbm(vec2(g.a * per + time * 0.12, time * 0.18), per));
     float height = 1.8 + 2.4 * pfbm(vec2(g.a * per * 0.5 + 7.0, time * 0.22), per * 0.5);
-    float uo = g.u + 0.2;
+    float uo = (g.r - g.R + g.ht * 0.4) / thickness;
     float rise = smoothstep(-0.25, 0.25, uo) * (1.0 - smoothstep(0.0, height, uo));
     float rays = 0.45 + 0.55 * pnoise(vec2(g.a * per * 9.0 - time * 0.6, uo * 0.4), per * 9.0);
     // Brightest just above the ring, like real aurora above a horizon.

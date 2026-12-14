@@ -75,6 +75,14 @@ QtObject {
     readonly property var ringEnds: [
         { key: "flat", name: "Flat" }, { key: "soft", name: "Soft" },
         { key: "round", name: "Round" }, { key: "fade", name: "Fade" }]
+    /// Ring thicknesses: `band` scales the ring itself, `effect` the
+    /// animated styles' effects, which shrink only half as much so flames,
+    /// glows and ghosts keep room to move.
+    readonly property var ringWeights: [
+        { key: "thin", name: "Thin", band: 0.55, effect: 0.775 },
+        { key: "medium", name: "Medium", band: 0.75, effect: 0.875 },
+        { key: "thick", name: "Thick", band: 1, effect: 1 }]
+    function ringWeight(key) { return ringWeights.find(w => w.key === key) || ringWeights[1] }
     function capRound(ends) { return ends === "round" ? 1 : (ends === "soft" ? 0.45 : 0) }
     function progressIsShape(key) { return !!progressInfo(key).shape }
     function progressTextBelow(key) { return !!progressInfo(key).below }

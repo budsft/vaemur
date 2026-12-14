@@ -34,7 +34,10 @@ Item {
         default: return liveFraction
         }
     }
+    /// A ring width at Thick: the unit for effects. `band` is the ring's
+    /// own width at the chosen thickness.
     property real thickness: Math.max(3, Math.round(width * 0.046))
+    readonly property real band: Math.max(2, thickness * Ui.ringWeight.band)
     property real textScale: 1
     property bool showText: true
     /// "classic" (the still ring) or an animated style (ProgressFx.qml).
@@ -216,7 +219,7 @@ Item {
             visible: !dial.fancy
             color: dial.accent
             trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.09)
-            thickness: dial.thickness
+            thickness: dial.band
             progress: (dial.showFinished ? 1 : dial.shownFraction) * sa.reveal
             glow: dial.running ? 0.45 : 0
             ends: Ui.settings.ring_ends || "flat"
@@ -253,7 +256,8 @@ Item {
                 style: dial.progressStyle
                 color: dial.accent
                 trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.09)
-                thickness: dial.thickness
+                thickness: dial.thickness * Ui.ringWeight.effect
+                band: dial.band
                 pad: fxLoader.pad
                 progress: (dial.showFinished ? 1 : dial.shownFraction) * sa.reveal
                 live: dial.running && Ui.motion > 0
@@ -300,7 +304,7 @@ Item {
         id: sa
         anchors.fill: parent
         accent: dial.accent
-        thickness: dial.thickness
+        thickness: dial.band
         timeText: dial.timeText
         fontSize: timeLabel.font.pixelSize
         textCenterY: textColumn.y + timeLabel.y + timeLabel.height / 2
