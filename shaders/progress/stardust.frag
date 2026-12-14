@@ -36,6 +36,7 @@ void main() {
             light += star(g.p - sp, size) * mix(0.35, 1.0, tw);
         }
     }
+    light *= endFade(g);
     vec3 c = mix(mix(color2.rgb, vec3(1.0), 0.55), mix(color.rgb, color2.rgb, 0.5) * 0.8, onLight);
     col = over(col, glowc(c, light * mix(0.5, 1.0, energy) * glowGain()));
     col = over(col, glowc(hotc(color.rgb), exp(-length(g.p - g.head) / thickness) * 0.6));

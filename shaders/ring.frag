@@ -15,6 +15,7 @@ layout(std140, binding = 0) uniform buf {
     float glow;       // 0..1 soft halo around the arc head
     float capRound;   // ends: 0 flat, 1 round (half the thickness), between
                       // for rounded corners
+    float capFade;    // 1: the arc fades out toward both ends
 };
 
 const float TAU = 6.28318530718;
@@ -35,6 +36,7 @@ void main() {
         float ea = pr * TAU;
         vec2 e = vec2(sin(ea), -cos(ea)) * R;
         float d = band;
+        float fade = 1.0;
         if (pr < 0.9995) {
             // Distance to the nearer end's radial line, each line taken
             // only on its own side of the dial: the start at 12 o'clock,
@@ -50,8 +52,11 @@ void main() {
             // The band cut by the ends, its corners rounded by rc.
             vec2 q = vec2(band, along) + rc;
             d = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - rc;
+            // Fading ends dissolve over two and a half ring widths.
+            if (capFade > 0.0)
+                fade = smoothstep(0.0, thickness * 2.5, min(ds, dh) * (a <= pr ? 1.0 : -1.0));
         }
-        float arc = 1.0 - smoothstep(-0.75, 0.75, d);
+        float arc = (1.0 - smoothstep(-0.75, 0.75, d)) * fade;
         col = col * (1.0 - arc) + color * arc;
         if (glow > 0.0) {
             // On the arc's end; a flat end would cut through a halo

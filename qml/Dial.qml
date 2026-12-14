@@ -209,6 +209,7 @@ Item {
                 pad: fxLoader.pad
                 progress: (dial.showFinished ? 1 : dial.shownFraction) * sa.reveal
                 live: dial.running && Ui.motion > 0
+                ends: Ui.settings.animated_ring_ends || "round"
             }
         }
     }

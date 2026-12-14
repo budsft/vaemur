@@ -70,6 +70,12 @@ QtObject {
         for (const s of progressStyles) if (s.key === key) return s
         return progressStyles[0]
     }
+    /// The choices for how a ring's arc ends, and each one's corner
+    /// roundness for the ring shaders (0 flat, 1 round).
+    readonly property var ringEnds: [
+        { key: "flat", name: "Flat" }, { key: "soft", name: "Soft" },
+        { key: "round", name: "Round" }, { key: "fade", name: "Fade" }]
+    function capRound(ends) { return ends === "round" ? 1 : (ends === "soft" ? 0.45 : 0) }
     function progressIsShape(key) { return !!progressInfo(key).shape }
     function progressTextBelow(key) { return !!progressInfo(key).below }
 

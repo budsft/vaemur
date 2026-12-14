@@ -12,9 +12,9 @@ void main() {
     float innerR = g.R - g.ht * 1.0 + innerOff;
 
     float inside = smoothstep(innerR - 0.8, innerR + 0.8, g.r) * (1.0 - smoothstep(outerR - 0.8, outerR + 0.8, g.r));
-    // Round off the ends like the plain arc's caps.
+    // Shape the ends like the plain arc's.
     float ends = g.pr >= 0.9995 ? 1.0 : (1.0 - smoothstep(-0.75, 0.75, arcDist(g, g.ht * 1.6)));
-    inside *= ends;
+    inside *= ends * endFade(g);
 
     float depth = clamp((g.r - innerR) / max(outerR - innerR, 1.0), 0.0, 1.0);
     vec3 c = mix(color.rgb * 0.7, color2.rgb, depth);

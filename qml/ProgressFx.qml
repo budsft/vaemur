@@ -22,6 +22,10 @@ ShaderEffect {
     property real energy: live ? 1 : 0.45
     Behavior on energy { NumberAnimation { duration: 450; easing.type: Easing.InOutSine } }
     property real time: frames.time
+    /// How the arc ends, as for ProgressRing.
+    property string ends: "round"
+    readonly property real capRound: Util.capRound(ends)
+    readonly property real capFade: ends === "fade" ? 1 : 0
     readonly property real onLight: Kirigami.Theme.backgroundColor.hslLightness > 0.5 ? 1 : 0
 
     fragmentShader: "qrc:/qt/qml/io/github/budsft/vaemur/shaders/progress-" + style + ".frag.qsb"
