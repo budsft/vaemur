@@ -1,3 +1,18 @@
+vaemur (0.2.3) unstable; urgency=medium
+
+  * Interface size: scale the whole window from 80% to 120% in Settings,
+    with 100% now a little larger than before.
+  * Ring ends: flat, soft, round or fading, chosen separately for the
+    Classic ring and the animated styles.
+  * Ring thickness: thin, medium or thick.
+  * A timer starts counting when its start animation ends, so the ring
+    always begins full; each routine step refills the ring to full in one
+    quick sweep.
+  * Neon's ring ends glow softly instead of stopping flat.
+  * Chimes play as notification sounds, at the notification volume.
+
+ -- budsft <budsft@users.noreply.github.com>  Mon, 14 Dec 2026 13:57:28 -0700
+
 vaemur (0.2.2) unstable; urgency=medium
 
   * Right-click the tray icon for a menu: open Vaemur, the timers ringing
