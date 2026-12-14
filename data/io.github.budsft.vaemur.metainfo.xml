@@ -69,6 +69,19 @@
     <binary>vaemur</binary>
   </provides>
   <releases>
+    <release version="0.2.3" date="2026-12-14">
+      <description>
+        <p>Rings your way, and a calmer start:</p>
+        <ul>
+          <li>Interface size: scale the whole window from 80% to 120%, with a larger default</li>
+          <li>Ring ends: flat, soft, round or fading, chosen separately for the Classic ring and the animated styles</li>
+          <li>Ring thickness: thin, medium or thick</li>
+          <li>A timer starts counting when its start animation ends, so the ring always begins full, and each routine step refills the ring to full in one quick sweep</li>
+          <li>Neon's ring ends glow softly instead of stopping flat</li>
+          <li>Chimes play as notification sounds, at the notification volume</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.2" date="2026-12-11">
       <description>
         <p>A menu on the tray icon:</p>
