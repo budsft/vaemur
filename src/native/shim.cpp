@@ -81,8 +81,17 @@ QProcess *startChime(QObject *parent, const QString &name)
             continue;
         // aplay knows only WAV.
         const bool wavOnly = qstrcmp(player, "aplay") == 0;
+        // Tag the stream as a notification so the desktop's notification
+        // volume (Plasma's "Notification Sounds" slider) applies to it;
+        // pw-play otherwise plays as Music. aplay has no role.
+        QStringList args;
+        if (qstrcmp(player, "pw-play") == 0)
+            args << QStringLiteral("--media-role") << QStringLiteral("Notification");
+        else if (qstrcmp(player, "paplay") == 0)
+            args << QStringLiteral("--property=media.role=event");
+        args << chimeFile(wavOnly ? QStringLiteral("classic") : name);
         auto *proc = new QProcess(parent);
-        proc->start(exe, {chimeFile(wavOnly ? QStringLiteral("classic") : name)});
+        proc->start(exe, args);
         return proc;
     }
     return nullptr;
