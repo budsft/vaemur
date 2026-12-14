@@ -1,4 +1,5 @@
 import QtQuick
+import io.github.budsft.vaemur
 
 // The countdown ring, drawn by one small fragment shader.
 ShaderEffect {
@@ -8,6 +9,11 @@ ShaderEffect {
     property real thickness: 8
     readonly property real size: Math.min(width, height)
     property real glow: 0
+    /// How the arc ends: "flat", "soft" (rounded corners), "round" or
+    /// "fade" (dissolving).
+    property string ends: "flat"
+    readonly property real capRound: Util.capRound(ends)
+    readonly property real capFade: ends === "fade" ? 1 : 0
 
     fragmentShader: "qrc:/qt/qml/io/github/budsft/vaemur/shaders/ring.frag.qsb"
     blending: true

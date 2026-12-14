@@ -9,6 +9,8 @@ void main() {
     // Distance to the tube's center line, round past its ends, so the tube
     // and its glow close off like a real tube instead of being cut by angle.
     float d = max(arcDist(g, 0.0), 0.0);
+    float fade = endFade(g);
+    inArc *= fade;
     // 0 at either end of the arc (and outside it), 1 from four ring widths
     // in, along the arc.
     float inside = g.pr >= 0.9995 ? 1.0 : smoothstep(0.0, thickness * 4.0,
@@ -24,8 +26,8 @@ void main() {
     // A rare stutter, like a failing tube.
     float buzz = 1.0 - 0.45 * step(0.96, hash11(floor(time * 9.0)));
 
-    float tube = exp(-d * d / (g.ht * g.ht * 0.35));
-    float glow = exp(-max(d - g.ht * 0.4, 0.0) / (thickness * 0.85));
+    float tube = exp(-d * d / (g.ht * g.ht * 0.35)) * fade;
+    float glow = exp(-max(d - g.ht * 0.4, 0.0) / (thickness * 0.85)) * fade;
 
     vec3 hot = hotc(color.rgb);
     float e = buzz * mix(0.45, 1.0, energy) * glowGain();

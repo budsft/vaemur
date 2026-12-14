@@ -138,6 +138,13 @@ fn default_digits() -> String {
     "roll".into()
 }
 
+/// How a ring's arc ends: cut square, slightly rounded, round, or fading out.
+pub const RING_ENDS: &[&str] = &["flat", "soft", "round", "fade"];
+
+pub fn valid_ring_ends(ends: &str) -> bool {
+    RING_ENDS.contains(&ends)
+}
+
 pub fn valid_digits(choice: &str, allow_inherit: bool) -> bool {
     choice == "random" || (allow_inherit && choice == "inherit") || DIGIT_STYLES.contains(&choice)
 }
@@ -582,6 +589,10 @@ pub struct Settings {
     pub show_in_taskbar: bool,
     pub keep_above_mini: bool,
     pub smooth_ring: bool,
+    /// How the Classic ring's arc ends: one of `RING_ENDS`.
+    pub ring_ends: String,
+    /// How the animated rings' arcs end: one of `RING_ENDS`.
+    pub animated_ring_ends: String,
     pub sound: bool,
     /// A chime name or "random".
     pub chime: String,
@@ -645,6 +656,8 @@ impl Default for Settings {
             show_in_taskbar: true,
             keep_above_mini: true,
             smooth_ring: false,
+            ring_ends: "flat".into(),
+            animated_ring_ends: "round".into(),
             sound: true,
             chime: default_chime(),
             progress: default_progress(),
@@ -789,6 +802,12 @@ impl State {
         }
         if !valid_card(&self.settings.card, false) {
             self.settings.card = default_card();
+        }
+        if !valid_ring_ends(&self.settings.ring_ends) {
+            self.settings.ring_ends = "flat".into();
+        }
+        if !valid_ring_ends(&self.settings.animated_ring_ends) {
+            self.settings.animated_ring_ends = "round".into();
         }
         if !valid_digits(&self.settings.digits, false) {
             self.settings.digits = default_digits();
@@ -1493,6 +1512,22 @@ mod tests {
         assert_eq!(s.groups.len(), 4);
         assert_eq!(s.groups[2].name, "Study");
         assert_eq!(s.groups[2].template.duration_ms, 25 * 60_000);
+    }
+
+    #[test]
+    fn ring_ends_default_to_flat_and_unknown_ones_are_reset() {
+        let mut s = state();
+        assert_eq!(s.settings.ring_ends, "flat");
+        s.settings.ring_ends = "round".into();
+        s.normalize();
+        assert_eq!(s.settings.ring_ends, "round");
+        s.settings.ring_ends = "pointy".into();
+        s.normalize();
+        assert_eq!(s.settings.ring_ends, "flat");
+        assert_eq!(s.settings.animated_ring_ends, "round");
+        s.settings.animated_ring_ends = "fade".into();
+        s.normalize();
+        assert_eq!(s.settings.animated_ring_ends, "fade");
     }
 
     #[test]

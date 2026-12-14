@@ -1061,6 +1061,8 @@ impl qobject::App {
                 "show_in_taskbar" => s.show_in_taskbar = truthy,
                 "keep_above_mini" => s.keep_above_mini = truthy,
                 "smooth_ring" => s.smooth_ring = truthy,
+                "ring_ends" if crate::model::valid_ring_ends(&value) => s.ring_ends = value,
+                "animated_ring_ends" if crate::model::valid_ring_ends(&value) => s.animated_ring_ends = value,
                 "sound" => s.sound = truthy,
                 "chime" if crate::model::valid_chime(&value, false) => s.chime = value,
                 "progress" if crate::model::valid_progress(&value, false) => s.progress = value,

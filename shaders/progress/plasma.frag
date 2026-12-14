@@ -6,7 +6,7 @@ void main() {
 
     float w = g.ht * 1.4;
     float d = arcDist(g, w);
-    float fill = 1.0 - smoothstep(-1.0, 1.0, d);
+    float fill = (1.0 - smoothstep(-1.0, 1.0, d)) * endFade(g);
 
     float per = 14.0;
     vec2 q = vec2(g.a * per - time * 0.9, g.u * 1.3);

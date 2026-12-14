@@ -171,6 +171,7 @@ Item {
             thickness: dial.thickness
             progress: (dial.showFinished ? 1 : dial.shownFraction) * sa.reveal
             glow: dial.running ? 0.45 : 0
+            ends: Ui.settings.ring_ends || "flat"
         }
 
         // A shape fills the dial, or its top part when the time sits below.
@@ -208,6 +209,7 @@ Item {
                 pad: fxLoader.pad
                 progress: (dial.showFinished ? 1 : dial.shownFraction) * sa.reveal
                 live: dial.running && Ui.motion > 0
+                ends: Ui.settings.animated_ring_ends || "round"
             }
         }
     }
