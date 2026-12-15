@@ -62,9 +62,10 @@ Item {
         const U = Util
         switch (style) {
         case "roll": {
-            // An odometer drum: straight through a clipped window.
-            const e = U.easeInOut(t)
-            return { oy: -s * h * e, oo: 1 - 0.5 * e, ny: s * h * (1 - e), no: 0.5 + 0.5 * e }
+            // An odometer drum: straight through a clipped window. It sets
+            // off at once and glides to a stop.
+            const e = U.easeGlide(t)
+            return { oy: -s * h * e, oo: 1 - e * e, ny: s * h * (1 - e), no: 1 - (1 - e) * (1 - e) }
         }
         case "fade": {
             // The old digit swells and melts away as the new one condenses.
@@ -111,8 +112,8 @@ Item {
                 property int dir: -1
                 property int serial: 0
                 property bool ready: false
-                // Progress 0..1 of the current change, on Clock's 30 Hz beat,
-                // which runs only while something moves.
+                // Progress 0..1 of the current change, on Clock's beat, which
+                // runs only while something moves.
                 property bool moving: false
                 property real startAt: 0
                 readonly property real t: {
@@ -149,8 +150,7 @@ Item {
                     held = ch
                     dir = d
                     serial++
-                    startAt = Date.now() / 1000
-                    Clock.beat = startAt
+                    startAt = Clock.beat
                     if (!moving) {
                         moving = true
                         Clock.movers++

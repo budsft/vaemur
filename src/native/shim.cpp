@@ -33,6 +33,7 @@
 #include <malloc.h>
 #include <sys/timerfd.h>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -97,6 +98,19 @@ QProcess *startChime(QObject *parent, const QString &name)
     return nullptr;
 }
 
+void closeNotification(uint id, QDBus::CallMode mode = QDBus::NoBlock)
+{
+    auto msg = QDBusMessage::createMethodCall(
+        QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("/org/freedesktop/Notifications"),
+        QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("CloseNotification"));
+    msg << id;
+    QDBusConnection::sessionBus().call(msg, mode, 500);
+}
+
+// Notifications outlive execSelf(): it leaves them here as "id=timer,..."
+// for the new image, so their buttons keep working.
+const char kAlertsEnv[] = "VAEMUR_ALERTS";
+
 QString fromRust(const rust::String &s)
 {
     return QString::fromUtf8(s.data(), static_cast<qsizetype>(s.size()));
@@ -135,6 +149,31 @@ Integration::Integration(QObject *parent)
                 SLOT(onNotificationAction(uint, QString)));
     bus.connect(fdo, path, fdo, QStringLiteral("ActivationToken"), this,
                 SLOT(onActivationToken(uint, QString)));
+    bus.connect(fdo, path, fdo, QStringLiteral("NotificationClosed"), this,
+                SLOT(onNotificationClosed(uint, uint)));
+    // A restarted notification server counts its ids from 1 again: ours
+    // would name other applications' notifications.
+    auto *server = new QDBusServiceWatcher(fdo, bus, QDBusServiceWatcher::WatchForUnregistration, this);
+    connect(server, &QDBusServiceWatcher::serviceUnregistered, this, [this] {
+        m_notifications.clear();
+        updateAlertsOpen();
+    });
+
+    const QStringList alerts = qEnvironmentVariable(kAlertsEnv).split(QLatin1Char(','), Qt::SkipEmptyParts);
+    qunsetenv(kAlertsEnv);
+    for (const QString &alert : alerts)
+        m_notifications.insert(alert.section(QLatin1Char('='), 0, 0).toUInt(),
+                               alert.section(QLatin1Char('='), 1, 1).toInt());
+    updateAlertsOpen();
+
+    // Nobody is left to answer the buttons after a real quit.
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
+        for (auto it = m_notifications.cbegin(); it != m_notifications.cend(); ++it) {
+            if (it.value() >= 0)
+                closeNotification(it.key(), QDBus::Block);
+        }
+        m_notifications.clear();
+    });
 }
 
 Integration::~Integration()
@@ -172,14 +211,70 @@ void Integration::notify(const QString &summary, const QString &body, int timerI
         actions << QStringLiteral("snooze-1") << QStringLiteral("+1 min")
                 << QStringLiteral("snooze-5") << QStringLiteral("+5 min")
                 << QStringLiteral("dismiss") << QStringLiteral("Dismiss");
-    msg << QStringLiteral("Vaemur") << uint(0) << kAppIcon << summary << body << actions << hints << int(-1);
+    // 0: a finished timer's stays up until something is done about it. -1:
+    // the desktop's usual time, for a repeating timer's round.
+    const int expires = timerId >= 0 ? 0 : -1;
+    msg << QStringLiteral("Vaemur") << uint(0) << kAppIcon << summary << body << actions << hints << expires;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, timerId](QDBusPendingCallWatcher *w) {
         QDBusPendingReply<uint> reply = *w;
-        if (reply.isValid())
-            m_notifications.insert(reply.value(), timerId);
         w->deleteLater();
+        if (!reply.isValid())
+            return;
+        if (timerId >= 0 && !isFinished(timerId)) {
+            closeNotification(reply.value()); // dealt with in the meantime
+            return;
+        }
+        m_notifications.insert(reply.value(), timerId);
+        updateAlertsOpen();
     });
+}
+
+bool Integration::isFinished(int timerId) const
+{
+    return m_finishedTimers.split(QLatin1Char(',')).contains(QString::number(timerId));
+}
+
+void Integration::setFinishedTimers(const QString &ids)
+{
+    const bool changed = m_finishedTimers != ids;
+    m_finishedTimers = ids;
+    // Even when unchanged: notifications carried over by execSelf() may be
+    // for timers dealt with since.
+    for (auto it = m_notifications.begin(); it != m_notifications.end();) {
+        if (it.value() >= 0 && !isFinished(it.value())) {
+            closeNotification(it.key());
+            it = m_notifications.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    if (changed)
+        Q_EMIT finishedTimersChanged();
+    updateAlertsOpen();
+}
+
+void Integration::updateAlertsOpen()
+{
+    bool open = false;
+    for (int timerId : std::as_const(m_notifications))
+        open = open || timerId >= 0;
+    if (open == m_alertsOpen)
+        return;
+    m_alertsOpen = open;
+    Q_EMIT alertsOpenChanged();
+}
+
+void Integration::onNotificationClosed(uint id, uint reason)
+{
+    const auto it = m_notifications.constFind(id);
+    if (it == m_notifications.cend())
+        return;
+    // 1, expired: Plasma keeps those in its history, where Show still works.
+    if (reason == 1 && it.value() < 0)
+        return;
+    m_notifications.erase(it);
+    updateAlertsOpen();
 }
 
 void Integration::playChime(const QString &chime)
@@ -284,6 +379,7 @@ void Integration::onNotificationAction(uint id, const QString &action)
         Q_EMIT dismissRequested(timerId);
     else if (action.startsWith(QLatin1String("snooze-")))
         Q_EMIT snoozeRequested(timerId, action.mid(7).toInt() * 60000);
+    updateAlertsOpen();
 }
 
 void Integration::Activate(const QString &activationToken)
@@ -387,6 +483,12 @@ void Integration::execSelf(const QStringList &args)
     if (g_ownsService)
         bus.unregisterService(kService);
 
+    QStringList alerts;
+    for (auto it = m_notifications.cbegin(); it != m_notifications.cend(); ++it)
+        alerts << QStringLiteral("%1=%2").arg(it.key()).arg(it.value());
+    if (!alerts.isEmpty())
+        qputenv(kAlertsEnv, alerts.join(QLatin1Char(',')).toLatin1());
+
     const QByteArray exe = QFile::encodeName(QCoreApplication::applicationFilePath());
     std::vector<QByteArray> storage{exe};
     for (const QString &a : args)
@@ -399,6 +501,7 @@ void Integration::execSelf(const QStringList &args)
 
     // Still here: exec failed. Keep running as we are.
     qWarning("vaemur: could not restart itself: %s", std::strerror(errno));
+    qunsetenv(kAlertsEnv);
     if (g_ownsService)
         bus.registerService(kService);
     if (m_ringing)
@@ -587,6 +690,7 @@ Background::Background(QObject *parent)
         armDue(bg_next_due());
         update(false);
     });
+    connect(this, &Integration::alertsOpenChanged, this, [this] { update(false); });
     processDue();
 }
 
@@ -618,6 +722,7 @@ void Background::processDue()
 
 void Background::update(bool justFinished)
 {
+    setFinishedTimers(fromRust(bg_finished_timers()));
     const int ringing = bg_ringing_count();
     setChime(fromRust(bg_ringing_chime()));
     setRinging(ringing > 0);
@@ -637,7 +742,8 @@ void Background::update(bool justFinished)
     // While ringing, the tray is the way back to the window to dismiss.
     setTrayVisible(running > 0 || ringing > 0);
 
-    if (running > 0 || ringing > 0) {
+    // An open notification's buttons need someone to answer them.
+    if (running > 0 || ringing > 0 || alertsOpen()) {
         m_idleQuit.stop();
     } else if (!m_idleQuit.isActive() || justFinished) {
         // Linger after a finish so the notification's "Show" still works.

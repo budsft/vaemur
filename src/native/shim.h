@@ -36,7 +36,8 @@ public:
     Q_INVOKABLE void armDue(double epochMs);
     /// Shows a desktop notification. With a timer id of 0 or more it also
     /// has "+1 min" and "+5 min" buttons (snoozeRequested) and "Dismiss"
-    /// (dismissRequested).
+    /// (dismissRequested), and it stays up until it is answered or closed,
+    /// or its timer leaves `finishedTimers`.
     Q_INVOKABLE void notify(const QString &summary, const QString &body, int timerId = -1);
     /// Plays a chime twice (a repeating timer's round). Chimes run in
     /// PipeWire's or PulseAudio's player, out of process, so no audio stack
@@ -51,6 +52,14 @@ public:
     void setRinging(bool ringing);
     QString chime() const { return m_chime; }
     void setChime(const QString &chime);
+
+    /// Ids of the finished timers not yet dealt with, comma-separated. A
+    /// notification closes once its timer is no longer among them
+    /// (dismissed, snoozed, reset or deleted in the window).
+    QString finishedTimers() const { return m_finishedTimers; }
+    void setFinishedTimers(const QString &ids);
+    /// A finished timer's notification is up: its buttons need this process.
+    bool alertsOpen() const { return m_alertsOpen; }
 
     bool trayVisible() const;
     void setTrayVisible(bool visible);
@@ -74,6 +83,8 @@ Q_SIGNALS:
     void snoozeRequested(int timerId, int ms);
     void ringingChanged();
     void chimeChanged();
+    void finishedTimersChanged();
+    void alertsOpenChanged();
     void trayActivated();
     /// The tray menu is opening: call setTrayTimers with the current list.
     void trayMenuAboutToShow();
@@ -85,10 +96,13 @@ Q_SIGNALS:
 private Q_SLOTS:
     void onNotificationAction(uint id, const QString &action);
     void onActivationToken(uint id, const QString &token);
+    void onNotificationClosed(uint id, uint reason);
 
 private:
     void playChimeOnce();
     void stopChime();
+    bool isFinished(int timerId) const;
+    void updateAlertsOpen();
     void rebuildTrayMenu();
     void onTrayMenuTriggered(int id);
 
@@ -100,6 +114,8 @@ private:
     /// Our notifications: id -> the timer its Dismiss button acts on (-1
     /// for none).
     QHash<uint, int> m_notifications;
+    QString m_finishedTimers;
+    bool m_alertsOpen = false;
     QPointer<QProcess> m_chimeProc;
     QPointer<QProcess> m_previewProc;
     QString m_chime;
@@ -122,6 +138,8 @@ class Native : public Integration
     Q_PROPERTY(QString trayToolTip READ trayToolTip WRITE setTrayToolTip NOTIFY trayToolTipChanged)
     Q_PROPERTY(bool ringing READ ringing WRITE setRinging NOTIFY ringingChanged)
     Q_PROPERTY(QString chime READ chime WRITE setChime NOTIFY chimeChanged)
+    Q_PROPERTY(QString finishedTimers READ finishedTimers WRITE setFinishedTimers NOTIFY finishedTimersChanged)
+    Q_PROPERTY(bool alertsOpen READ alertsOpen NOTIFY alertsOpenChanged)
 
 public:
     explicit Native(QObject *parent = nullptr);

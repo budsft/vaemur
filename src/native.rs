@@ -2,8 +2,8 @@
 //! plus the state functions its background mode calls back into.
 
 pub use crate::background::{
-    bg_dismiss, bg_featured, bg_next_due, bg_process_due, bg_ringing_chime, bg_ringing_count, bg_running_count,
-    bg_snooze, bg_tray_timers,
+    bg_dismiss, bg_featured, bg_finished_timers, bg_next_due, bg_process_due, bg_ringing_chime, bg_ringing_count,
+    bg_running_count, bg_snooze, bg_tray_timers,
 };
 
 #[cxx_qt::bridge]
@@ -33,6 +33,8 @@ pub mod ffi {
         fn bg_running_count() -> i32;
         /// Finished timers whose chime rings until dismissed.
         fn bg_ringing_count() -> i32;
+        /// Ids of the finished timers, comma-separated.
+        fn bg_finished_timers() -> String;
         /// The chime the ringing plays.
         fn bg_ringing_chime() -> String;
         /// Dismisses a finished timer by id, or all of them when negative.

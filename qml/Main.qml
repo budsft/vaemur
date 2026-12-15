@@ -179,6 +179,7 @@ Window {
         function onActivateRequested() { root.showWindow() }
         function onTrayMenuAboutToShow() { Native.setTrayTimers(App.trayTimers()) }
         function onQuitRequested() { Ui.quit() }
+        function onAlertsOpenChanged() { quitCheck.restart() }
         function onSnoozeRequested(timerId, ms) { App.addTimeId(timerId, ms) }
         function onDismissRequested(timerId) {
             if (timerId >= 0)
@@ -198,6 +199,13 @@ Window {
         target: Native
         property: "trayVisible"
         value: App.runningCount > 0 || App.ringingCount > 0
+    }
+    // A finished timer's notification stays up until the timer is dismissed,
+    // snoozed, reset or deleted.
+    Binding {
+        target: Native
+        property: "finishedTimers"
+        value: App.finishedIds
     }
     // The chime first: ringing starts playing it right away.
     Binding {
@@ -233,7 +241,7 @@ Window {
     // with none, exit, leaving time after a finish for the notification.
     Timer {
         id: quitCheck
-        readonly property bool busy: App.runningCount > 0 || App.ringingCount > 0
+        readonly property bool busy: App.runningCount > 0 || App.ringingCount > 0 || Native.alertsOpen
         interval: busy ? 12000 : (root.recentFinish ? 120000 : 1500)
         onTriggered: {
             if (root.visible || sheet.shown)

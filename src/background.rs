@@ -87,6 +87,10 @@ pub fn bg_ringing_count() -> i32 {
     with_state(|s| s.ringing_count() as i32)
 }
 
+pub fn bg_finished_timers() -> String {
+    with_state(|s| s.finished_ids())
+}
+
 pub fn bg_ringing_chime() -> String {
     with_state(|s| s.ringing_chime())
 }
