@@ -25,6 +25,8 @@ QtObject {
     /// The gray drawn for "no color": between the theme's text and
     /// background (set by Main), so it suits light and dark themes.
     property color neutral: "#7c7f83"
+    /// The same on a dark card look, whatever the theme.
+    readonly property color neutralOnDark: "#b2b5b9"
     /// "No color" in card looks: a mid gray in either theme, since the
     /// looks are tuned for mid-tone accents (a light gray would wash a dark
     /// theme's card out under its light text).
@@ -35,8 +37,9 @@ QtObject {
     }
     /// The same for one part ("ring", "button" or "card") of a timer, gray
     /// when the group keeps its color off that part.
-    function partColor(key, parts, part) {
-        return accentColor(parts && !parts[part] ? "none" : key)
+    function partColor(key, parts, part, onDark) {
+        const none = !key || key === "none" || (parts && !parts[part])
+        return none ? (onDark ? ui.neutralOnDark : ui.neutral) : key
     }
     readonly property bool hasFinished: groups.some(g => g.finished > 0)
     /// Group tabs in a sidebar on the left instead of along the top.

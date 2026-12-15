@@ -65,10 +65,13 @@ Item {
     readonly property string colorKey: colorChoice && colorChoice !== "inherit" ? colorChoice
         : (Ui.groups[group] ? Ui.groups[group].accentKey : "")
     readonly property color accent: colorKey ? Ui.accentColor(colorKey) : Ui.accent
+    /// It is drawn on its card look (not in Focus), and that is a dark one.
+    property bool onCard: true
+    readonly property bool onDark: onCard && darkCard
     /// Where the group lets that color show.
     readonly property var colorParts: Ui.groups[group] ? Ui.groups[group].colorParts : null
-    readonly property color ringColor: Ui.partColor(colorKey, colorParts, "ring")
-    readonly property color buttonColor: Ui.partColor(colorKey, colorParts, "button")
+    readonly property color ringColor: Ui.partColor(colorKey, colorParts, "ring", onDark)
+    readonly property color buttonColor: Ui.partColor(colorKey, colorParts, "button", onDark)
     /// What its card look is tinted with (see Ui.neutralLook).
     readonly property color lookColor: colorKey === "none" || (colorParts && !colorParts.card) ? Ui.neutralLook : accent
     /// The card look this timer shows (Default and Random resolved).

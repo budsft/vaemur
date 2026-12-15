@@ -61,5 +61,11 @@ float dialLens(float grow) {
     return 1.0 - smoothstep(dialR * grow - 1.5, dialR * grow + 1.5, length(pixel() - vec2(dialX, dialY)));
 }
 
+// For busy dark looks: in a compact row (much wider than high), the part
+// the name and subtitle sit on, 0..1.
+float rowText() {
+    return smoothstep(2.0, 3.5, w / h) * (1.0 - smoothstep(0.3, 0.62, qt_TexCoord0.x));
+}
+
 // Output: an opaque card color, cut to the rounded shape.
 void emit(vec3 c) { fragColor = vec4(c, 1.0) * cardMask() * qt_Opacity; }

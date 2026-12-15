@@ -88,7 +88,7 @@ pub fn valid_progress(choice: &str, allow_inherit: bool) -> bool {
 /// What a timer's card (or compact row) is filled with. "plain" is the
 /// flat card; the rest are shaders (qml/CardFx.qml). A look choice is one of
 /// these, "random", or (for templates and timers) "inherit".
-pub const CARD_LOOKS: [&str; 9] = [
+pub const CARD_LOOKS: [&str; 12] = [
     "plain",
     "glass",
     "silk",
@@ -98,6 +98,9 @@ pub const CARD_LOOKS: [&str; 9] = [
     "blueprint",
     "topo",
     "bokeh",
+    "fire",
+    "forest",
+    "meadow",
 ];
 
 fn default_card() -> String {
