@@ -144,7 +144,7 @@ TimerItem {
             spanMs: card.spanMs
             progressStyle: card.shownProgress
             digitStyle: card.shownDigits
-            accent: card.accent
+            accent: card.ringColor
 
             TapHandler { onTapped: card.primary() }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -171,8 +171,8 @@ TimerItem {
             IconButton {
                 anchors.verticalCenter: parent.verticalCenter
                 size: 42 * card.s
-                fill: card.accent
-                iconColor: Util.ink(card.accent)
+                fill: card.buttonColor
+                iconColor: Util.ink(card.buttonColor)
                 icon: card.finished ? "dialog-ok-apply" : card.running ? "media-playback-pause" : "media-playback-start"
                 tip: card.finished ? "Dismiss" : card.running ? "Pause" : "Start"
                 onClicked: card.primary()
@@ -195,7 +195,7 @@ TimerItem {
             radius: bg.radius
             color: card.hovered && card.shownCard !== "plain" && !bg.aloft ? Qt.alpha("white", 0.05) : "transparent"
             border.width: card.finished || bg.aloft ? 1.5 : 1
-            border.color: card.finished || bg.aloft ? card.accent
+            border.color: card.finished || bg.aloft ? card.ringColor
                         : Qt.alpha(Kirigami.Theme.textColor, card.hovered ? 0.14 : (card.shownCard !== "plain" ? 0.1 : 0.06))
         }
     }

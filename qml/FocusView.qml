@@ -118,7 +118,7 @@ Item {
             spanMs: ft.spanMs
             progressStyle: ft.shownProgress
             digitStyle: ft.shownDigits
-            accent: ft.accent
+            accent: ft.ringColor
             TapHandler { onTapped: ft.primary() }
         }
 
@@ -159,8 +159,8 @@ Item {
             IconButton {
                 anchors.verticalCenter: parent.verticalCenter
                 size: 56
-                fill: ft.accent
-                iconColor: Util.ink(ft.accent)
+                fill: ft.buttonColor
+                iconColor: Util.ink(ft.buttonColor)
                 icon: ft.finished ? "dialog-ok-apply" : ft.running ? "media-playback-pause" : "media-playback-start"
                 tip: ft.finished ? "Dismiss" : ft.running ? "Pause" : "Start"
                 onClicked: ft.primary()

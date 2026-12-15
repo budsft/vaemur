@@ -8,6 +8,7 @@ import io.github.budsft.vaemur
 // edit row · routine row presetIndex · prog row style · card row look ·
 // digits row style ·
 // color row value (#rrggbb, none, inherit) ·
+// accent value · parts ring button card (0 or 1 each; the group's color) ·
 // group index · view name · focus row · set key value · open settings|timer|
 // template|group · section n · tab n · close · click x y [right] · press x y ·
 // move x y · release x y · wheel x y dy · hide · quit (x, y in window
@@ -50,6 +51,8 @@ QtObject {
         case "card": App.setTimerCard(App.currentGroup, +p[1], p[2]); break
         case "digits": App.setTimerDigits(App.currentGroup, +p[1], p[2]); break
         case "color": App.setTimerColor(App.currentGroup, +p[1], p[2]); break
+        case "parts": App.setGroupColorParts(App.currentGroup, p[1] === "1", p[2] === "1", p[3] === "1"); break
+        case "accent": App.editGroup(App.currentGroup, Ui.group.name, Ui.group.icon, p[1]); break
         case "section": Ui.settingsSection = +p[1]; delay = 300; break
         case "resize": window.width = +p[1]; window.height = +p[2]; delay = 400; break
         case "size":

@@ -33,6 +33,11 @@ QtObject {
     function accentColor(key) {
         return !key || key === "none" ? ui.neutral : key
     }
+    /// The same for one part ("ring", "button" or "card") of a timer, gray
+    /// when the group keeps its color off that part.
+    function partColor(key, parts, part) {
+        return accentColor(parts && !parts[part] ? "none" : key)
+    }
     readonly property bool hasFinished: groups.some(g => g.finished > 0)
     /// Group tabs in a sidebar on the left instead of along the top.
     readonly property bool sideTabs: settings.tabs === "left"
@@ -58,7 +63,8 @@ QtObject {
     property int focusRow: 0
 
     readonly property var fallbackGroup: ({
-        name: "", icon: "general", accent: "#8b5cf6", accentKey: "#8b5cf6", count: 0, running: 0, finished: 0,
+        name: "", icon: "general", accent: ui.neutral, accentKey: "none",
+        colorParts: { ring: true, button: true, card: true }, count: 0, running: 0, finished: 0,
         template: { label: "", duration_ms: 300000, animation: "inherit", repeat: false, sound: true, auto_start: false }
     })
 

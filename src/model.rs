@@ -117,7 +117,30 @@ pub fn valid_card(choice: &str, allow_inherit: bool) -> bool {
 pub const NO_COLOR: &str = "none";
 
 /// The color new groups get when none is given.
-pub const DEFAULT_ACCENT: &str = "#8b5cf6";
+pub const DEFAULT_ACCENT: &str = NO_COLOR;
+
+/// What a group's timers wear their color on; the rest is drawn as with no
+/// color.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ColorParts {
+    /// The progress ring or shape, with the step or "Done" under the time.
+    pub ring: bool,
+    /// The start/pause button.
+    pub button: bool,
+    /// The card look.
+    pub card: bool,
+}
+
+impl Default for ColorParts {
+    fn default() -> Self {
+        ColorParts {
+            ring: true,
+            button: true,
+            card: true,
+        }
+    }
+}
 
 pub fn valid_color(choice: &str, allow_inherit: bool) -> bool {
     choice == NO_COLOR
@@ -574,6 +597,9 @@ pub struct Group {
     pub name: String,
     pub icon: String,
     pub accent: String,
+    /// Where its timers show their color (the group's or their own).
+    #[serde(default)]
+    pub color_parts: ColorParts,
     #[serde(default)]
     pub template: Template,
     #[serde(default)]
@@ -740,13 +766,13 @@ impl Default for State {
             last_random: None,
             last_chime: None,
         };
-        for (name, icon, accent, minutes) in [
-            ("General", "general", "#8b5cf6", 5),
-            ("Cooking", "cooking", "#f97316", 10),
-            ("Study", "study", "#0ea5e9", 25),
-            ("Work", "work", "#10b981", 50),
+        for (name, icon, minutes) in [
+            ("General", "general", 5),
+            ("Cooking", "cooking", 10),
+            ("Study", "study", 25),
+            ("Work", "work", 50),
         ] {
-            let g = s.add_group(name, icon, accent);
+            let g = s.add_group(name, icon, NO_COLOR);
             s.groups[g].template.duration_ms = minutes * 60_000;
         }
         s
@@ -881,6 +907,7 @@ impl State {
             name: name.to_owned(),
             icon: icon.to_owned(),
             accent: accent.to_owned(),
+            color_parts: ColorParts::default(),
             template: Template::default(),
             timers: Vec::new(),
         });
@@ -1945,6 +1972,28 @@ mod tests {
         // Older configs have no timer colors.
         let old: Timer = serde_json::from_str(r#"{"id":1,"label":"x","duration_ms":1000,"state":"idle"}"#).unwrap();
         assert_eq!(old.color, "inherit");
+    }
+
+    #[test]
+    fn things_start_with_no_color_and_old_groups_keep_theirs() {
+        let mut s = state();
+        assert!(s.groups.iter().all(|g| g.accent == NO_COLOR));
+        let g = s.add_group("Mine", "general", "");
+        assert_eq!(s.groups[g].accent, NO_COLOR);
+        // A new timer follows its group, so it has no color until the group
+        // gets one.
+        let t = s.add_from_template(g, 0).unwrap();
+        assert_eq!(s.groups[g].timers[t].color_in(&s.groups[g]), NO_COLOR);
+        s.groups[g].accent = "#f97316".into();
+        assert_eq!(s.groups[g].timers[t].color_in(&s.groups[g]), "#f97316");
+
+        // A group from before the parts could be chosen colors everything.
+        let old: Group = serde_json::from_str(r##"{"id":1,"name":"Old","icon":"work","accent":"#10b981"}"##).unwrap();
+        assert_eq!(old.accent, "#10b981");
+        assert_eq!(old.color_parts, ColorParts::default());
+        assert!(old.color_parts.ring && old.color_parts.button && old.color_parts.card);
+        let one: ColorParts = serde_json::from_str(r#"{"card":false}"#).unwrap();
+        assert!(one.ring && one.button && !one.card);
     }
 
     #[test]

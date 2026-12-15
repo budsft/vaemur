@@ -24,6 +24,7 @@ ColumnLayout {
             index = App.addGroup(n, icons.value, accents.value)
         else
             App.editGroup(index, n, icons.value, accents.value)
+        App.setGroupColorParts(index, ringPart.checked, buttonPart.checked, cardPart.checked)
         if (page.isNew)
             App.currentGroup = index
         page.done()
@@ -58,7 +59,33 @@ ColumnLayout {
             Kirigami.FormData.label: "Color:"
             Layout.preferredWidth: 6 * 36
             allowNone: true
-            value: page.g ? page.g.accentKey : Util.accents[Ui.groups.length % Util.accents.length]
+            value: page.g ? page.g.accentKey : "none"
+        }
+        RowLayout {
+            id: parts
+            readonly property bool colored: accents.value !== "none"
+            readonly property var initial: page.g ? page.g.colorParts : { ring: true, button: true, card: true }
+            Kirigami.FormData.label: "Color on:"
+            spacing: 18
+            ColumnLayout {
+                spacing: 2
+                enabled: parts.colored
+                QQC2.CheckBox { id: ringPart; text: "Ring"; checked: parts.initial.ring }
+                QQC2.CheckBox { id: buttonPart; text: "Button"; checked: parts.initial.button }
+                QQC2.CheckBox { id: cardPart; text: "Card look"; checked: parts.initial.card }
+            }
+            // How a timer in the group will look.
+            CardSample {
+                readonly property string resolved: Util.resolveCard("inherit", page.g ? page.g.template.card : "inherit",
+                                                                    Ui.settings.card_look, 0)
+                Layout.preferredWidth: 92
+                Layout.preferredHeight: 108
+                // A plain card has nothing to color; Glass shows the choice.
+                look: resolved === "plain" && parts.colored && cardPart.checked ? "glass" : resolved
+                ringColor: Ui.accentColor(ringPart.checked ? accents.value : "none")
+                buttonColor: Ui.accentColor(buttonPart.checked ? accents.value : "none")
+                lookColor: cardPart.checked && parts.colored ? Ui.accentColor(accents.value) : Ui.neutralLook
+            }
         }
     }
 

@@ -60,8 +60,12 @@ Item {
     readonly property string colorKey: colorChoice && colorChoice !== "inherit" ? colorChoice
         : (Ui.groups[group] ? Ui.groups[group].accentKey : "")
     readonly property color accent: colorKey ? Ui.accentColor(colorKey) : Ui.accent
+    /// Where the group lets that color show.
+    readonly property var colorParts: Ui.groups[group] ? Ui.groups[group].colorParts : null
+    readonly property color ringColor: Ui.partColor(colorKey, colorParts, "ring")
+    readonly property color buttonColor: Ui.partColor(colorKey, colorParts, "button")
     /// What its card look is tinted with (see Ui.neutralLook).
-    readonly property color lookColor: colorKey === "none" ? Ui.neutralLook : accent
+    readonly property color lookColor: colorKey === "none" || (colorParts && !colorParts.card) ? Ui.neutralLook : accent
     /// The card look this timer shows (Default and Random resolved).
     readonly property string shownCard: {
         const g = Ui.groups[group]
