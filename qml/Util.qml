@@ -147,7 +147,10 @@ QtObject {
         { key: "synthwave", name: "Synthwave", hint: "A neon grid under a striped sun", dark: true, moves: true },
         { key: "blueprint", name: "Blueprint", hint: "A technical drawing in white ink", dark: true, moves: true },
         { key: "topo", name: "Topography", hint: "Contour lines of an imagined land" },
-        { key: "bokeh", name: "Bokeh", hint: "Soft out-of-focus lights", moves: true }
+        { key: "bokeh", name: "Bokeh", hint: "Soft out-of-focus lights", moves: true },
+        { key: "fire", name: "Fire", hint: "Flames that burn down with the time", dark: true, moves: true },
+        { key: "forest", name: "Forest", hint: "Misty pines, sunlight and fireflies", dark: true, moves: true },
+        { key: "meadow", name: "Meadow", hint: "Tall grass bending in the wind", moves: true }
     ]
 
     function cardLook(key) {

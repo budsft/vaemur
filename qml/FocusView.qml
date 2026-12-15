@@ -81,6 +81,7 @@ Item {
     component FocusTimer: TimerItem {
         id: ft
         dialItem: dial
+        onCard: false
         property int total: 1
 
         Column {

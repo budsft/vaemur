@@ -17,6 +17,9 @@ Rectangle {
     /// Shows a start button too, in this color (transparent: none).
     property color buttonColor: "transparent"
     readonly property bool dark: Util.cardIsDark(look)
+    // No color is a light gray on a dark look, as on a real card.
+    readonly property color shownRing: dark && Qt.colorEqual(ringColor, Ui.neutral) ? Ui.neutralOnDark : ringColor
+    readonly property color shownButton: dark && Qt.colorEqual(buttonColor, Ui.neutral) ? Ui.neutralOnDark : buttonColor
 
     radius: Math.min(width, height) * 0.16
     color: Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(Kirigami.Theme.textColor, 0.04))
@@ -52,7 +55,7 @@ Rectangle {
         thickness: Math.max(2.5, width * 0.07)
         showText: false
         fraction: 0.62
-        accent: sample.ringColor
+        accent: sample.shownRing
     }
     Rectangle {
         visible: sample.buttonColor.a > 0
@@ -62,13 +65,13 @@ Rectangle {
         width: parent.width * 0.2
         height: width
         radius: width / 2
-        color: sample.buttonColor
+        color: sample.shownButton
         Kirigami.Icon {
             anchors.centerIn: parent
             width: parent.width * 0.6
             height: width
             isMask: true
-            color: Util.ink(sample.buttonColor)
+            color: Util.ink(sample.shownButton)
             source: "media-playback-start"
         }
     }
