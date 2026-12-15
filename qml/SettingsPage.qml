@@ -408,7 +408,7 @@ Item {
                     text: "Test"
                     icon.name: "media-playback-start"
                     flat: true
-                    onClicked: App.timerFinished(-1, Ui.group.name, "Test", true, Util.pickChime(page.s.chime), false)
+                    onClicked: App.timerFinished(-1, Ui.group.name, "Test", true, Util.pickChime(page.s.chime), false, false)
                 }
             }
             ChimePicker {

@@ -23,9 +23,11 @@ fn clean(s: &str) -> String {
 }
 
 /// Text for a finished timer's notification: (summary, body).
-pub fn finished_text(label: &str, group: &str, repeating: bool) -> (String, String) {
+pub fn finished_text(label: &str, group: &str, repeating: bool, daily: bool) -> (String, String) {
     let name = if label.is_empty() { "Timer" } else { label };
-    if repeating {
+    if daily {
+        (format!("{name} is done"), format!("{group} · again tomorrow"))
+    } else if repeating {
         (format!("{name} — round done"), format!("{group} · next round started"))
     } else {
         (format!("{name} is done"), group.to_owned())
@@ -52,7 +54,7 @@ pub fn bg_process_due() -> Vec<String> {
         finished
             .into_iter()
             .map(|f| {
-                let (summary, body) = finished_text(&f.label, &f.group, f.repeating);
+                let (summary, body) = finished_text(&f.label, &f.group, f.repeating, f.daily);
                 let step = f.step.as_deref().map(clean).unwrap_or_default();
                 // A step change cues only when the routine wants it.
                 let audible = f.sound && sound && (f.step.is_none() || f.cue);
@@ -228,12 +230,16 @@ mod tests {
     #[test]
     fn notification_text() {
         assert_eq!(
-            finished_text("Pasta", "Cooking", false),
+            finished_text("Pasta", "Cooking", false, false),
             ("Pasta is done".into(), "Cooking".into())
         );
         assert_eq!(
-            finished_text("", "Work", true),
+            finished_text("", "Work", true, false),
             ("Timer — round done".into(), "Work · next round started".into())
+        );
+        assert_eq!(
+            finished_text("Standup", "Work", true, true),
+            ("Standup is done".into(), "Work · again tomorrow".into())
         );
     }
 }

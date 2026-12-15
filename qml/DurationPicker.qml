@@ -36,7 +36,7 @@ ColumnLayout {
         Ui.setSetting("durations", JSON.stringify(presets.concat([shownSeconds])))
     }
     function update() {
-        if (!ready)
+        if (!ready || syncing)
             return
         const ms = ((hours.currentIndex * 60 + minutes.currentIndex) * 60 + seconds.currentIndex) * 1000
         picker.valueMs = Math.max(1000, ms)
@@ -49,40 +49,6 @@ ColumnLayout {
         onTriggered: {
             picker.ready = true
             picker.setMs(picker.initialMs)
-        }
-    }
-
-    component Wheel: ColumnLayout {
-        property alias currentIndex: tumbler.currentIndex
-        property alias model: tumbler.model
-        property string unit
-        spacing: 0
-        QQC2.Tumbler {
-            id: tumbler
-            Layout.preferredWidth: 58
-            Layout.preferredHeight: 108
-            visibleItemCount: 3
-            wrap: true
-            onMovingChanged: if (!moving) picker.update()
-            onCurrentIndexChanged: if (!moving && !picker.syncing) picker.update()
-            delegate: Text {
-                required property int index
-                required property var modelData
-                text: Util.pad(modelData)
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                color: Kirigami.Theme.textColor
-                opacity: 1.0 - Math.abs(QQC2.Tumbler.displacement) / (tumbler.visibleItemCount / 2) * 0.75
-                font.pixelSize: 22
-                font.weight: Font.Medium
-                font.features: { "tnum": 1 }
-            }
-        }
-        QQC2.Label {
-            Layout.alignment: Qt.AlignHCenter
-            text: parent.unit
-            opacity: 0.6
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
         }
     }
 
@@ -115,11 +81,11 @@ ColumnLayout {
             Step { deltaMs: -10000 }
         }
         Item { Layout.fillWidth: true }
-        Wheel { id: hours; model: 100; unit: "hours" }
+        Wheel { id: hours; model: 100; unit: "hours"; onPicked: picker.update() }
         QQC2.Label { text: ":"; font.pixelSize: 22; Layout.bottomMargin: 18 }
-        Wheel { id: minutes; model: 60; unit: "min" }
+        Wheel { id: minutes; model: 60; unit: "min"; onPicked: picker.update() }
         QQC2.Label { text: ":"; font.pixelSize: 22; Layout.bottomMargin: 18 }
-        Wheel { id: seconds; model: 60; unit: "sec" }
+        Wheel { id: seconds; model: 60; unit: "sec"; onPicked: picker.update() }
         Item { Layout.fillWidth: true }
         ColumnLayout {
             Layout.preferredWidth: 92
@@ -130,30 +96,6 @@ ColumnLayout {
             Step { deltaMs: 60000 }
             Step { deltaMs: 10000 }
         }
-    }
-
-    component Chip: Rectangle {
-        id: chip
-        property string label
-        property bool selected: false
-        property string tip
-        signal tapped()
-        width: chipText.implicitWidth + 20
-        height: 28
-        radius: 14
-        color: selected ? Ui.accent : (chipHover.hovered ? Qt.alpha(Kirigami.Theme.textColor, 0.1) : Qt.alpha(Kirigami.Theme.textColor, 0.05))
-        Text {
-            id: chipText
-            anchors.centerIn: parent
-            text: chip.label
-            color: chip.selected ? Util.ink(Ui.accent) : Kirigami.Theme.textColor
-            font.pixelSize: 12
-        }
-        HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: chip.tapped() }
-        QQC2.ToolTip.visible: tip.length > 0 && chipHover.hovered
-        QQC2.ToolTip.delay: 500
-        QQC2.ToolTip.text: tip
     }
 
     Flow {

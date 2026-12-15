@@ -20,7 +20,7 @@ Item {
     readonly property string startKey: has ? f.id + ":" + f.startSerial : ""
 
     onStartKeyChanged: {
-        if (running && Date.now() - (f.endMs - f.durationMs) < 1000) {
+        if (running && Date.now() - (f.endMs - (f.endsAt >= 0 ? f.spanMs : f.durationMs)) < 1000) {
             const ms = dial.startAnimation.play(f.animKind)
             if (ms > 0)
                 App.holdStartId(f.id, ms)
@@ -61,7 +61,7 @@ Item {
             color: mini.buttonColor
             source: !mini.has ? "list-add"
                 : mini.finished ? "dialog-ok-apply"
-                : mini.running ? "media-playback-pause" : "media-playback-start"
+                : mini.running ? (mini.f.endsAt >= 0 ? "media-playback-stop" : "media-playback-pause") : "media-playback-start"
             opacity: dialHover.hovered || !mini.running ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 120 } }
         }
@@ -109,7 +109,7 @@ Item {
         Text {
             width: parent.width
             elide: Text.ElideRight
-            text: !mini.has ? "Tap to start a " + Util.formatDuration(Ui.group.template.duration_ms) + " timer"
+            text: !mini.has ? "Tap to start " + Util.templateText(Ui.group.template)
                 : mini.finished ? "Done · tap to dismiss"
                 : mini.running ? mini.f.groupName + (App.runningCount > 1 ? " · +" + (App.runningCount - 1) + " more" : "")
                 : "Paused"

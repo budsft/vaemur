@@ -33,6 +33,8 @@ Item {
     required property string digitStyle
     /// "#rrggbb", "none" or "inherit" (the group's color).
     required property string colorChoice
+    /// The time of day it ends at (a minute, local time), or -1.
+    required property int endsAt
 
     property Dial dialItem: null
     /// Set while the timer is being dragged to a new place (TimerDrag).
@@ -53,6 +55,7 @@ Item {
     readonly property real fraction: idle ? 1 : (spanMs > 0 ? Math.min(1, leftMs / spanMs) : 0)
     readonly property string timeText: finished
         ? "+" + Util.formatSeconds((Clock.now - finishedAt) / 1000)
+        : endsAtTime && idle ? Util.clockMinute(endsAt)
         : Util.formatMs(leftMs)
     readonly property string displayLabel: label || "Timer"
     /// The color this timer is drawn in, as stored ("#rrggbb" or "none"):
@@ -87,6 +90,12 @@ Item {
     }
     readonly property var routine: routineJson.length > 0 ? JSON.parse(routineJson) : null
     readonly property bool isRoutine: routine !== null
+    readonly property bool endsAtTime: endsAt >= 0
+    /// What the main button does: such a timer stops rather than pauses,
+    /// since its end doesn't wait.
+    readonly property string primaryIcon: finished ? "dialog-ok-apply"
+        : !running ? "media-playback-start" : endsAtTime ? "media-playback-stop" : "media-playback-pause"
+    readonly property string primaryTip: finished ? "Dismiss" : !running ? "Start" : endsAtTime ? "Stop" : "Pause"
     readonly property string stepLabel: isRoutine ? (routine.steps[Math.min(stepIndex, routine.steps.length - 1)].label || "Step " + (stepIndex + 1)) : ""
     /// "2/4" rounds, or "2/3" steps for a routine of one round.
     readonly property string routineCounter: !isRoutine ? ""
@@ -122,6 +131,7 @@ Item {
                       + (routine.rounds === 0 ? " · repeats" : routine.rounds > 1 ? " × " + routine.rounds : "")
         : running ? "ends " + Util.clockTime(endMs)
         : paused ? "Paused"
+        : endsAtTime ? (repeat ? "every day" : "end time")
         : Util.formatDuration(durationMs)
 
     function toggle() { App.toggle(group, index) }
@@ -137,6 +147,7 @@ Item {
             return
         if (isRoutine)
             App.setTimerRoutine(group, r, routineJson)
+        App.setTimerEndsAt(group, r, endsAt)
         App.setTimerColor(group, r, colorChoice)
         App.setTimerProgress(group, r, progressStyle)
         App.setTimerCard(group, r, cardLook)
@@ -160,7 +171,7 @@ Item {
     Component.onCompleted: {
         // A timer created already running (template auto-start, "Add &
         // start") gets its animation too.
-        if (running && Date.now() - (endMs - durationMs) < 800)
+        if (running && Date.now() - (endMs - (endsAtTime ? spanMs : durationMs)) < 800)
             Qt.callLater(playStart)
     }
 }

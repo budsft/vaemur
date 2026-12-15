@@ -121,6 +121,7 @@ pub mod qobject {
             sound: bool,
             chime: QString,
             repeating: bool,
+            daily: bool,
         );
 
         /// A routine moved on to its next step: play a cue (when `cue`).
@@ -163,6 +164,13 @@ pub mod qobject {
         /// The same for a group's template.
         #[qinvokable]
         fn set_template_routine(self: Pin<&mut App>, group: i32, json: &QString);
+        /// Makes a timer end at a time of day (a minute, local time), or run
+        /// for its duration again when negative.
+        #[qinvokable]
+        fn set_timer_ends_at(self: Pin<&mut App>, group: i32, row: i32, minute: i32);
+        /// The same for a group's template.
+        #[qinvokable]
+        fn set_template_ends_at(self: Pin<&mut App>, group: i32, minute: i32);
         /// The timers the tray menu lists: "label\tendMs\tstep" lines,
         /// finished ones (endMs 0) first, then running ones, soonest first.
         #[qinvokable]
@@ -290,6 +298,7 @@ const ROLE_STEP: i32 = 0x0110;
 const ROLE_ROUND: i32 = 0x0111;
 const ROLE_DIGITS: i32 = 0x0112;
 const ROLE_COLOR: i32 = 0x0113;
+const ROLE_ENDS_AT: i32 = 0x0114;
 
 pub struct AppRust {
     current_group: i32,
@@ -416,6 +425,7 @@ impl qobject::App {
             ROLE_ROUND => QVariant::from(&(t.round as i32)),
             ROLE_DIGITS => QVariant::from(&qs(&t.digits)),
             ROLE_COLOR => QVariant::from(&qs(&t.color)),
+            ROLE_ENDS_AT => QVariant::from(&ends_at_or_none(t.ends_at)),
             _ => QVariant::default(),
         }
     }
@@ -443,6 +453,7 @@ impl qobject::App {
             (ROLE_ROUND, "round"),
             (ROLE_DIGITS, "digitStyle"),
             (ROLE_COLOR, "colorChoice"),
+            (ROLE_ENDS_AT, "endsAt"),
         ] {
             roles.insert(role, QByteArray::from(name));
         }
@@ -520,6 +531,7 @@ impl qobject::App {
                     "durationMs": t.duration_ms,
                     "spanMs": t.span(),
                     "routine": t.routine(),
+                    "endsAt": ends_at_or_none(t.ends_at),
                     "step": t.step,
                     "round": t.round,
                     "id": t.id,
@@ -757,6 +769,23 @@ impl qobject::App {
                 return;
             };
             g.template.routine = routine;
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    pub fn set_timer_ends_at(self: Pin<&mut Self>, group: i32, row: i32, minute: i32) {
+        let ends_at = crate::model::valid_ends_at(minute);
+        self.timer_action(group, row, |s, g, t, now| s.set_timer_ends_at(g, t, ends_at, now));
+    }
+
+    pub fn set_template_ends_at(mut self: Pin<&mut Self>, group: i32, minute: i32) {
+        {
+            let mut rust = self.as_mut().rust_mut();
+            let Some(g) = rust.state.groups.get_mut(idx(group)) else {
+                return;
+            };
+            g.template.ends_at = crate::model::valid_ends_at(minute);
         }
         self.as_mut().refresh(false);
         self.persist();
@@ -1180,6 +1209,7 @@ impl qobject::App {
                 "digits": t.digits,
                 "color": t.color,
                 "routine": t.routine(),
+                "endsAt": ends_at_or_none(t.ends_at),
                 "state": t.state.code(),
             })
             .to_string()),
@@ -1222,9 +1252,15 @@ impl qobject::App {
                 sound,
                 qs(&f.chime),
                 f.repeating,
+                f.daily,
             ),
         }
     }
+}
+
+/// A time of day for QML: -1 for none.
+fn ends_at_or_none(ends_at: Option<u32>) -> i32 {
+    ends_at.map_or(-1, |m| m as i32)
 }
 
 /// A routine from the editors' JSON; None for "" or anything unreadable.

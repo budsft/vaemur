@@ -15,6 +15,7 @@ A light, elegant timer for KDE Plasma, written in Rust with Qt Quick and Kirigam
 - **Templates.** Every group has a timer template: name, duration, start animation, repeat, chime, and "start right away". The **+** button opens a new timer filled in from it; right-click or hold **+** to edit the template itself. `N` adds a template timer straight away. Right-click a group tab to edit the group (name, icon, color) or its template.
 - **Quick durations.** The duration wheels have −/+ 1 min and 10 s buttons beside them (hold to repeat) and one-tap presets underneath, seconds included. Edit the presets in **Settings › Presets**, or keep the time shown with the editor's **+ Keep** chip.
 - **Start animations.** Ten of them: Ripple Bloom, Comet Sweep, Iris, Ember Burst, Liquid Rise, Aurora Sweep, Orbit Converge, Digit Cascade, Breath and Constellation. You can also pick **Random** (never the same one twice in a row) or **None**. Set one globally in Settings, per group in its template, or per timer.
+- **End at a time.** Choose **Ends at** in the editor and a timer counts down to a time of day, such as 5:30 PM, instead of for a set time. Started after that time has passed, it aims for tomorrow's; with **Repeat** on, it runs again every day. It stops rather than pauses, since the clock doesn't wait.
 - **Routines.** Any timer can play a sequence of named steps for a number of rounds (or until stopped): breathing (Box, 4-7-8, calm), meditation bells, stretching, HIIT, Pomodoro with a long break, 20-20-20 eye breaks, or your own. Edit them or add more in **Settings › Presets**, or save an editor's steps with **Save as routine**. A soft cue marks each step and the full chime rings at the end; the card shows the step and round ("Inhale · 2/4"), and **Next step** skips ahead. The **Breath** shape is an orb that grows as you breathe in and shrinks as you breathe out.
 - **Arrange timers.** Drag a card (or a row in Compact view) by its body to reorder it; the others slide aside to show where it lands. Drop it on a group tab to move it into that group, still running. The timer menu also has **Move earlier**, **Move later** and **Move to group**.
 - **Chimes.** Sixteen sounds in three styles. Bells: Classic, Soft bell, Crystal, Marimba, Singing bowl, Music box and Wind chimes. Futuristic: Pulse, Hologram, Starship and Quantum. Cyberpunk: Neon, Netrunner, Overdrive, Chrome and Glitch. Pick one (or **Random**) in Settings, per group template, or per timer; the picker plays each as you choose it. All are synthesized from code by `scripts/make-sounds.py` (needs `python-numpy`, `sox` and `ffmpeg`), so you can tweak and rebuild them.
@@ -118,6 +119,7 @@ To release: bump the version in those five places, merge, then `git tag vX.Y.Z &
 
 ```
 src/model.rs        timers, groups, templates, settings, every state change (unit tested)
+src/localtime.rs    the next time the clock shows a time of day
 src/store.rs        atomic JSON load/save
 src/app.rs          cxx-qt QObject: QML singleton + list model of the current group
 src/background.rs   state access for the window-less background mode

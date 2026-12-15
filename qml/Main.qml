@@ -157,11 +157,12 @@ Window {
                 Native.previewChime(chime)
             Clock.refresh()
         }
-        function onTimerFinished(timerId, group, label, sound, chime, repeating) {
+        function onTimerFinished(timerId, group, label, sound, chime, repeating, daily) {
             const name = label || "Timer"
             if (Ui.settings.notify)
-                Native.notify(repeating ? name + " — round done" : name + " is done",
-                              repeating ? group + " · next round started" : group,
+                Native.notify(repeating && !daily ? name + " — round done" : name + " is done",
+                              daily ? group + " · again tomorrow"
+                              : repeating ? group + " · next round started" : group,
                               repeating ? -1 : timerId)
             // A finished timer keeps ringing (Native.ringing below) until it
             // is dismissed; this covers a repeating round and the test button.

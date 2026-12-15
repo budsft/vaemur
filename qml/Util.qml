@@ -333,6 +333,33 @@ QtObject {
         return Qt.formatTime(new Date(epochMs), Qt.locale().timeFormat(Locale.ShortFormat))
     }
 
+    // Times of day, as minutes from midnight (0..1439).
+
+    readonly property bool clock12h: /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat))
+    /// 1050 → "5:30 PM" or "17:30", as the locale writes it.
+    function clockMinute(minute) {
+        return clockTime(new Date(2000, 0, 1, Math.floor(minute / 60), minute % 60).getTime())
+    }
+    /// 17 → "5 PM" or "17".
+    function clockHour(hour) {
+        const l = Qt.locale()
+        return clock12h ? ((hour + 11) % 12 + 1) + " " + (hour < 12 ? l.amText : l.pmText) : pad(hour)
+    }
+    /// What a template adds: "a 5 min timer", "a timer until 5:30 PM".
+    function templateText(tpl) {
+        return tpl.routine ? "a routine" : tpl.ends_at >= 0 ? "a timer until " + clockMinute(tpl.ends_at)
+             : "a " + formatDuration(tpl.duration_ms) + " timer"
+    }
+    /// When the clock next shows `minute` after `now` (ms); for display, the
+    /// timer itself works its end out in src/localtime.rs.
+    function nextClockTime(minute, now) {
+        const d = new Date(now)
+        d.setHours(Math.floor(minute / 60), minute % 60, 0, 0)
+        if (d.getTime() <= now)
+            d.setDate(d.getDate() + 1)
+        return d.getTime()
+    }
+
     // -- easing helpers for the start animations ----------------------------
     function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x) }
     function seg(t, a, b) { return clamp01((t - a) / (b - a)) }

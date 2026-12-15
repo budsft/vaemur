@@ -65,6 +65,7 @@ Item {
                     round: slot.model.round
                     digitStyle: slot.model.digitStyle
                     colorChoice: slot.model.colorChoice
+                    endsAt: slot.model.endsAt
                     total: view.count
                 }
             }
@@ -161,8 +162,8 @@ Item {
                 size: 56
                 fill: ft.buttonColor
                 iconColor: Util.ink(ft.buttonColor)
-                icon: ft.finished ? "dialog-ok-apply" : ft.running ? "media-playback-pause" : "media-playback-start"
-                tip: ft.finished ? "Dismiss" : ft.running ? "Pause" : "Start"
+                icon: ft.primaryIcon
+                tip: ft.primaryTip
                 onClicked: ft.primary()
             }
             IconButton {
