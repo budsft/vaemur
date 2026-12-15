@@ -52,7 +52,7 @@ Measured for 0.2.0 on Arch with Plasma 6.8 (Wayland), Qt 6.12 and KClock 26.08.3
 | **Vaemur, window closed** | **5.6 MiB** | **0.00 %** | **0 /s** |
 | KClock, window closed (kclockd) | 54.3 MiB | 0.03 % | 6 /s |
 
-Animated progress styles, shapes and card looks are opt-in. While one is running and on screen it costs about 3 % CPU; with the window closed, they cost nothing. Digit motion (Roll by default) moves only for a moment each second, on one shared 30 Hz beat; with timers counting on screen it adds about 1 % CPU, and **None** in Settings › Digits brings back the figures above.
+Animated progress styles, shapes and card looks are opt-in. While one is running and on screen it costs about 3 % CPU; with the window closed, they cost nothing. Digit motion (Roll by default) moves only for a moment each second, at the display's own refresh rate; with timers counting on screen it adds about 2 % CPU at 60 Hz, and **None** in Settings › Digits brings back the figures above.
 
 How Vaemur stays light:
 

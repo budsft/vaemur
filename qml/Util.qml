@@ -165,7 +165,7 @@ QtObject {
     // change takes (at Plasma's normal animation speed).
     readonly property var digitStyles: [
         { key: "none", name: "None", hint: "Digits change at once", ms: 0 },
-        { key: "roll", name: "Roll", hint: "Digits roll past like an odometer", ms: 420 },
+        { key: "roll", name: "Roll", hint: "Digits roll past like an odometer", ms: 460 },
         { key: "flip", name: "Flip", hint: "Split-flap halves fold down", ms: 480 },
         { key: "fade", name: "Dissolve", hint: "Each digit melts into the next", ms: 420 },
         { key: "drop", name: "Drop", hint: "New digits drop in with a bounce; old ones tip away", ms: 560 },
@@ -340,6 +340,8 @@ QtObject {
     function easeOut(x) { x = clamp01(x); return 1 - Math.pow(1 - x, 3) }
     function easeIn(x) { x = clamp01(x); return x * x * x }
     function easeInOut(x) { x = clamp01(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }
+    /// Sets off softly but soon, then a long glide to a stop.
+    function easeGlide(x) { const u = 1 - Math.pow(1 - clamp01(x), 1.9); return u * u * (3 - 2 * u) }
     function easeOutBack(x) { x = clamp01(x); const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
     function bell(x) { return Math.sin(Math.PI * clamp01(x)) }
 
