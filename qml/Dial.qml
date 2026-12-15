@@ -50,6 +50,11 @@ Item {
     /// The time goes under the picture rather than inside it.
     readonly property bool textBelow: isShape && showText && Util.progressTextBelow(progressStyle)
     readonly property alias startAnimation: sa
+    /// A RingLight shines from this dial: the Classic ring becomes a tube.
+    property bool lit: false
+    /// How much of the ring shows, and how strongly, for that light.
+    readonly property real litFraction: (showFinished ? 1 : shownFraction) * sa.reveal
+    readonly property real ringOpacity: sa.ringOpacity * (showFinished && (Math.floor(Clock.now / 1000) % 2) ? 0.35 : 1)
     readonly property bool animating: sa.playing
 
     implicitWidth: 160
@@ -211,7 +216,7 @@ Item {
     Item {
         id: ringLayer
         anchors.fill: parent
-        opacity: sa.ringOpacity * (dial.showFinished && (Math.floor(Clock.now / 1000) % 2) ? 0.35 : 1)
+        opacity: dial.ringOpacity
         Behavior on opacity {
             enabled: dial.showFinished
             OpacityAnimator { duration: 450; easing.type: Easing.InOutSine }
@@ -223,8 +228,10 @@ Item {
             color: dial.accent
             trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.09)
             thickness: dial.band
-            progress: (dial.showFinished ? 1 : dial.shownFraction) * sa.reveal
+            progress: dial.litFraction
             glow: dial.running ? 0.45 : 0
+            tube: dial.lit ? (dial.running || dial.showFinished ? 1 : 0.45) : 0
+            Behavior on tube { NumberAnimation { duration: 450; easing.type: Easing.InOutSine } }
             ends: Ui.settings.ring_ends || "flat"
         }
 
@@ -262,7 +269,7 @@ Item {
                 thickness: dial.thickness * Ui.ringWeight.effect
                 band: dial.band
                 pad: fxLoader.pad
-                progress: (dial.showFinished ? 1 : dial.shownFraction) * sa.reveal
+                progress: dial.litFraction
                 live: dial.running && Ui.motion > 0
                 ends: Ui.settings.animated_ring_ends || "round"
             }

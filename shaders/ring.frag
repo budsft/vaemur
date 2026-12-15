@@ -16,6 +16,8 @@ layout(std140, binding = 0) uniform buf {
     float capRound;   // ends: 0 flat, 1 round (half the thickness), between
                       // for rounded corners
     float capFade;    // 1: the arc fades out toward both ends
+    float tube;       // 1: lit like a neon tube, hot along its middle
+    float onLight;    // 1 on a light background
 };
 
 const float TAU = 6.28318530718;
@@ -57,7 +59,17 @@ void main() {
                 fade = smoothstep(0.0, thickness * 2.5, min(ds, dh) * (a <= pr ? 1.0 : -1.0));
         }
         float arc = (1.0 - smoothstep(-0.75, 0.75, d)) * fade;
-        col = col * (1.0 - arc) + color * arc;
+        vec4 lit = color;
+        if (tube > 0.0) {
+            float u = band / half_t + 1.0; // 0 on the center line, 1 at the edge
+            float core = exp(-u * u * 3.2) * tube;
+            // A colorless tube on a light card would look hollow.
+            float sat = max(color.r, max(color.g, color.b)) - min(color.r, min(color.g, color.b));
+            core *= mix(1.0, smoothstep(0.0, 0.3, sat), onLight);
+            lit.rgb = mix(lit.rgb, mix(vec3(1.0), color.rgb, 0.12), core * mix(0.85, 0.6, onLight));
+            lit.rgb *= 1.0 - 0.12 * tube * smoothstep(0.55, 1.0, u);
+        }
+        col = col * (1.0 - arc) + lit * arc;
         if (glow > 0.0) {
             // On the arc's end; a flat end would cut through a halo
             // centered on the head, leaving half of it on the track.

@@ -42,6 +42,7 @@ EditorShell {
             App.setTimerCard(g, r, cardLook.value)
             App.setTimerDigits(g, r, digits.value)
             App.setTimerColor(g, r, colorPick.value)
+            App.setTimerLight(g, r, ringLight.value)
             if (start && (routineJson || endsAt >= 0))
                 App.toggle(g, r)
         }
@@ -131,6 +132,14 @@ EditorShell {
             Layout.fillWidth: true
             value: page.existing ? page.existing.progress : (page.tpl.progress || "inherit")
             inheritsFrom: page.tpl.progress && page.tpl.progress !== "inherit" ? page.tpl.progress : Ui.settings.progress
+            accent: page.accent
+        }
+        LightPicker {
+            id: ringLight
+            Kirigami.FormData.label: "Ring light:"
+            Layout.fillWidth: true
+            value: page.existing ? page.existing.light : (page.tpl.light || "inherit")
+            inheritsFrom: page.tpl.light && page.tpl.light !== "inherit" ? page.tpl.light : Ui.settings.ring_light
             accent: page.accent
         }
         CardPicker {

@@ -188,7 +188,8 @@ Item {
                         trackColor: Qt.alpha(Kirigami.Theme.textColor, 0.12)
                         thickness: Math.round(width * 0.2 * (endsButton.modelData.band || Ui.ringWeight.band))
                         progress: 0.7
-                        ends: endsButton.modelData.band ? (page.s.ring_ends || "flat") : endsButton.modelData.key
+                        tube: endsButton.modelData.strength || 0
+                        ends: endsButton.modelData.band || endsButton.modelData.strength !== undefined ? (page.s.ring_ends || "flat") : endsButton.modelData.key
                     }
                     QQC2.Label {
                         text: endsButton.text
@@ -330,12 +331,22 @@ Item {
                 QQC2.Label { text: "Ring thickness:" }
                 RingChoice { key: "ring_weight"; fallback: "medium"; choices: Util.ringWeights }
                 Item { Layout.fillWidth: true }
+                QQC2.Label { text: "Ring light:" }
+                RingChoice { key: "ring_light"; fallback: "off"; choices: Util.ringLights }
+                Item { Layout.fillWidth: true }
                 QQC2.Label { text: "Classic ring ends:" }
                 RingChoice { key: "ring_ends"; fallback: "flat"; choices: Util.ringEnds }
                 Item { Layout.fillWidth: true }
                 QQC2.Label { text: "Animated ring ends:" }
                 RingChoice { key: "animated_ring_ends"; fallback: "round"; choices: Util.ringEnds }
                 Item { Layout.fillWidth: true }
+            }
+            QQC2.Label {
+                width: parent.width
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                text: "Ring light makes the Classic ring a neon tube and lets any style shine on its card, dimming as the time runs down. It costs next to nothing, as it changes only when the ring does."
             }
             QQC2.Switch {
                 width: parent.width

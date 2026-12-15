@@ -35,8 +35,18 @@ Item {
         onPressed: mini.Window.window.startSystemMove()
     }
 
+    readonly property string shownLight: Util.resolveLight(has ? f.light : "inherit", has ? f.templateLight : Ui.group.template.light,
+                                                           Ui.settings.ring_light)
+    RingLight {
+        anchors.fill: parent
+        dial: dial
+        level: mini.shownLight
+        radius: height / 2
+    }
+
     Dial {
         id: dial
+        lit: mini.shownLight !== "off"
         x: 14
         anchors.verticalCenter: parent.verticalCenter
         width: 58

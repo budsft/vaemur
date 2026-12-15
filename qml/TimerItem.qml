@@ -35,6 +35,8 @@ Item {
     required property string colorChoice
     /// The time of day it ends at (a minute, local time), or -1.
     required property int endsAt
+    /// "off", "soft", "bright" or "inherit" (the template's).
+    required property string ringLight
 
     property Dial dialItem: null
     /// Set while the timer is being dragged to a new place (TimerDrag).
@@ -81,6 +83,11 @@ Item {
         const g = Ui.groups[group]
         return Util.resolveProgress(progressStyle, g ? g.template.progress : "inherit",
                                     Ui.settings.progress, timerId * 7 + startSerial)
+    }
+    /// The light its ring casts (Default resolved).
+    readonly property string shownLight: {
+        const g = Ui.groups[group]
+        return Util.resolveLight(ringLight, g ? g.template.light : "inherit", Ui.settings.ring_light)
     }
     /// The digit style this timer shows (Default and Random resolved).
     readonly property string shownDigits: {
@@ -152,6 +159,7 @@ Item {
         App.setTimerProgress(group, r, progressStyle)
         App.setTimerCard(group, r, cardLook)
         App.setTimerDigits(group, r, digitStyle)
+        App.setTimerLight(group, r, ringLight)
     }
     function primary() { finished ? dismiss() : toggle() }
     function skipStep() { App.skipStep(group, index) }

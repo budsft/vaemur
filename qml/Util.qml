@@ -84,6 +84,18 @@ QtObject {
         { key: "thick", name: "Thick", band: 1, effect: 1 }]
     function ringWeight(key) { return ringWeights.find(w => w.key === key) || ringWeights[1] }
     function capRound(ends) { return ends === "round" ? 1 : (ends === "soft" ? 0.45 : 0) }
+    /// The light a ring or shape casts on its card. Keep in step with
+    /// RING_LIGHTS in src/model.rs.
+    readonly property var ringLights: [
+        { key: "off", name: "Off", strength: 0 },
+        { key: "soft", name: "Soft", strength: 0.55 },
+        { key: "bright", name: "Bright", strength: 1 }]
+    function ringLight(key) { return ringLights.find(l => l.key === key) || ringLights[0] }
+    /// The light a timer casts: its own choice, else its group template's,
+    /// else the global one.
+    function resolveLight(own, template, global) {
+        return ringLight(own && own !== "inherit" ? own : (template && template !== "inherit" ? template : global)).key
+    }
     function progressIsShape(key) { return !!progressInfo(key).shape }
     function progressTextBelow(key) { return !!progressInfo(key).below }
 
