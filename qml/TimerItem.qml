@@ -33,6 +33,8 @@ Item {
     required property string digitStyle
     /// "#rrggbb", "none" or "inherit" (the group's color).
     required property string colorChoice
+    /// What that color shows on as JSON, or "" (the group's choice).
+    required property string colorPartsJson
     /// The time of day it ends at (a minute, local time), or -1.
     required property int endsAt
     /// "off", "soft", "bright" or "inherit" (the template's).
@@ -68,8 +70,9 @@ Item {
     /// It is drawn on its card look (not in Focus), and that is a dark one.
     property bool onCard: true
     readonly property bool onDark: onCard && darkCard
-    /// Where the group lets that color show.
-    readonly property var colorParts: Ui.groups[group] ? Ui.groups[group].colorParts : null
+    /// What that color shows on: its own choice, else its group's.
+    readonly property var colorParts: colorPartsJson ? JSON.parse(colorPartsJson)
+        : Ui.groups[group] ? Ui.groups[group].colorParts : null
     readonly property color ringColor: Ui.partColor(colorKey, colorParts, "ring", onDark)
     readonly property color buttonColor: Ui.partColor(colorKey, colorParts, "button", onDark)
     /// What its card look is tinted with (see Ui.neutralLook).
@@ -159,6 +162,7 @@ Item {
             App.setTimerRoutine(group, r, routineJson)
         App.setTimerEndsAt(group, r, endsAt)
         App.setTimerColor(group, r, colorChoice)
+        App.setTimerColorParts(group, r, colorPartsJson)
         App.setTimerProgress(group, r, progressStyle)
         App.setTimerCard(group, r, cardLook)
         App.setTimerDigits(group, r, digitStyle)

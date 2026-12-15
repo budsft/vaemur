@@ -203,6 +203,10 @@ pub mod qobject {
         /// Sets a timer's color: "#rrggbb", "none" or "inherit" (its group's).
         #[qinvokable]
         fn set_timer_color(self: Pin<&mut App>, group: i32, row: i32, color: &QString);
+        /// Sets what a timer's color shows on, as JSON ({ring, button,
+        /// card}), or "" for its group's choice.
+        #[qinvokable]
+        fn set_timer_color_parts(self: Pin<&mut App>, group: i32, row: i32, json: &QString);
         /// Sets a timer's progress style: a style, "random" or "inherit".
         #[qinvokable]
         fn set_timer_progress(self: Pin<&mut App>, group: i32, row: i32, style: &QString);
@@ -307,6 +311,7 @@ const ROLE_DIGITS: i32 = 0x0112;
 const ROLE_COLOR: i32 = 0x0113;
 const ROLE_ENDS_AT: i32 = 0x0114;
 const ROLE_LIGHT: i32 = 0x0115;
+const ROLE_COLOR_PARTS: i32 = 0x0116;
 
 pub struct AppRust {
     current_group: i32,
@@ -433,6 +438,10 @@ impl qobject::App {
             ROLE_ROUND => QVariant::from(&(t.round as i32)),
             ROLE_DIGITS => QVariant::from(&qs(&t.digits)),
             ROLE_COLOR => QVariant::from(&qs(&t.color)),
+            ROLE_COLOR_PARTS => QVariant::from(&qs(&t
+                .color_parts
+                .map(|p| serde_json::to_string(&p).unwrap_or_default())
+                .unwrap_or_default())),
             ROLE_LIGHT => QVariant::from(&qs(&t.light)),
             ROLE_ENDS_AT => QVariant::from(&ends_at_or_none(t.ends_at)),
             _ => QVariant::default(),
@@ -464,6 +473,7 @@ impl qobject::App {
             (ROLE_COLOR, "colorChoice"),
             (ROLE_ENDS_AT, "endsAt"),
             (ROLE_LIGHT, "ringLight"),
+            (ROLE_COLOR_PARTS, "colorPartsJson"),
         ] {
             roles.insert(role, QByteArray::from(name));
         }
@@ -532,7 +542,7 @@ impl qobject::App {
                     "row": ti,
                     "groupName": g.name,
                     "accent": t.color_in(g),
-                    "colorParts": g.color_parts,
+                    "colorParts": t.color_parts_in(g),
                     "icon": g.icon,
                     "label": t.label,
                     "state": t.state.code(),
@@ -892,6 +902,18 @@ impl qobject::App {
         self.timer_action(group, row, |s, g, t, _| s.set_timer_color(g, t, &color));
     }
 
+    pub fn set_timer_color_parts(self: Pin<&mut Self>, group: i32, row: i32, json: &QString) {
+        let json = json.to_string();
+        let parts = if json.is_empty() {
+            None
+        } else if let Ok(parts) = serde_json::from_str(&json) {
+            Some(parts)
+        } else {
+            return;
+        };
+        self.timer_action(group, row, |s, g, t, _| s.set_timer_color_parts(g, t, parts));
+    }
+
     pub fn set_timer_progress(self: Pin<&mut Self>, group: i32, row: i32, style: &QString) {
         let style = style.to_string();
         self.timer_action(group, row, |s, g, t, _| s.set_timer_progress(g, t, &style));
@@ -1243,6 +1265,7 @@ impl qobject::App {
                 "digits": t.digits,
                 "light": t.light,
                 "color": t.color,
+                "colorParts": t.color_parts,
                 "routine": t.routine(),
                 "endsAt": ends_at_or_none(t.ends_at),
                 "state": t.state.code(),

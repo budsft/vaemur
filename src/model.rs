@@ -123,8 +123,8 @@ pub const NO_COLOR: &str = "none";
 /// The color new groups get when none is given.
 pub const DEFAULT_ACCENT: &str = NO_COLOR;
 
-/// What a group's timers wear their color on; the rest is drawn as with no
-/// color.
+/// What a group's timers (or a timer of its own) wear their color on; the
+/// rest is drawn as with no color.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ColorParts {
@@ -483,6 +483,9 @@ pub struct Timer {
     /// "#rrggbb", "none" or "inherit" (the group's color).
     #[serde(default = "inherit")]
     pub color: String,
+    /// What that color shows on, when it isn't what the group chose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color_parts: Option<ColorParts>,
     #[serde(flatten)]
     pub state: TimerState,
     /// Steps to play instead of one countdown.
@@ -557,6 +560,11 @@ impl Timer {
         } else {
             &self.color
         }
+    }
+
+    /// What its color shows on: its own choice, or else its group's.
+    pub fn color_parts_in(&self, group: &Group) -> ColorParts {
+        self.color_parts.unwrap_or(group.color_parts)
     }
 
     /// Milliseconds left at `now` (never negative; Finished is 0). A run
@@ -1049,6 +1057,7 @@ impl State {
             digits: inherit(),
             light: inherit(),
             color: inherit(),
+            color_parts: None,
             state: TimerState::Idle,
             routine: None,
             ends_at: None,
@@ -1269,6 +1278,17 @@ impl State {
                 true
             }
             _ => false,
+        }
+    }
+
+    /// Sets what a timer's color shows on, or None for its group's choice.
+    pub fn set_timer_color_parts(&mut self, g: usize, t: usize, parts: Option<ColorParts>) -> bool {
+        match self.timer_mut(g, t) {
+            Some(timer) => {
+                timer.color_parts = parts;
+                true
+            }
+            None => false,
         }
     }
 
@@ -2137,6 +2157,40 @@ mod tests {
         assert!(old.color_parts.ring && old.color_parts.button && old.color_parts.card);
         let one: ColorParts = serde_json::from_str(r#"{"card":false}"#).unwrap();
         assert!(one.ring && one.button && !one.card);
+    }
+
+    #[test]
+    fn a_timer_can_show_its_color_elsewhere_than_its_group() {
+        let parts = |ring, button, card| ColorParts { ring, button, card };
+        let mut s = state();
+        let a = s.add_from_template(0, 0).unwrap();
+        let b = s.add_from_template(0, 0).unwrap();
+        s.groups[0].color_parts = parts(false, true, false);
+        assert!(s.set_timer_color_parts(0, a, Some(parts(true, false, false))));
+        assert!(!s.set_timer_color_parts(0, 9, None));
+        let seen = |s: &State, t: usize| s.groups[0].timers[t].color_parts_in(&s.groups[0]);
+        assert_eq!(seen(&s, a), parts(true, false, false), "its own choice");
+        assert_eq!(seen(&s, b), parts(false, true, false), "the group's");
+        s.groups[0].color_parts = parts(false, false, true);
+        assert_eq!(seen(&s, a), parts(true, false, false), "whatever the group does");
+        assert_eq!(seen(&s, b), parts(false, false, true));
+
+        // Only a choice of its own is saved, and it survives a move.
+        let json = serde_json::to_value(&s.groups[0].timers).unwrap();
+        assert!(json[a].get("color_parts").is_some() && json[b].get("color_parts").is_none());
+        let back: Vec<Timer> = serde_json::from_value(json).unwrap();
+        assert_eq!(back[a].color_parts, Some(parts(true, false, false)));
+        assert_eq!(back[b].color_parts, None);
+        let moved = s.move_timer_to_group(0, a, 1).unwrap();
+        assert_eq!(
+            s.groups[1].timers[moved].color_parts_in(&s.groups[1]),
+            parts(true, false, false)
+        );
+        assert!(s.set_timer_color_parts(1, moved, None));
+        assert_eq!(
+            s.groups[1].timers[moved].color_parts_in(&s.groups[1]),
+            s.groups[1].color_parts
+        );
     }
 
     #[test]
