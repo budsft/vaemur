@@ -102,7 +102,7 @@ TimerItem {
             finished: row.finished
             timeText: row.timeText
             progressStyle: row.shownProgress
-            accent: row.accent
+            accent: row.ringColor
             breathMode: row.breathMode
             endMs: row.endMs
             spanMs: row.spanMs
@@ -112,7 +112,7 @@ TimerItem {
                 width: parent.width * 0.42
                 height: width
                 isMask: true
-                color: row.accent
+                color: row.buttonColor
                 source: row.finished ? "dialog-ok-apply" : row.running ? "media-playback-pause" : "media-playback-start"
                 opacity: dialHover.hovered || !row.running ? 1 : 0.0
             }
@@ -139,7 +139,7 @@ TimerItem {
                 width: parent.width
                 text: row.subtitle + (row.repeat && !row.isRoutine ? " · repeats" : "")
                 elide: Text.ElideRight
-                color: row.finished || row.subtitleStrong ? row.accent : Kirigami.Theme.disabledTextColor
+                color: row.finished || row.subtitleStrong ? row.ringColor : Kirigami.Theme.disabledTextColor
                 font.weight: row.subtitleStrong ? Font.DemiBold : Font.Normal
                 font.pixelSize: 11 * row.s
             }
@@ -151,8 +151,8 @@ TimerItem {
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             text: dial.shownTime
-            color: row.finished ? row.accent : Kirigami.Theme.textColor
-            accent: row.accent
+            color: row.finished ? row.ringColor : Kirigami.Theme.textColor
+            accent: row.ringColor
             style: row.shownDigits
             font.pixelSize: 22 * row.s
             font.weight: Font.Medium
@@ -186,7 +186,7 @@ TimerItem {
             radius: bg.radius
             color: row.hovered && row.shownCard !== "plain" && !bg.aloft ? Qt.alpha("white", 0.05) : "transparent"
             border.width: row.finished || bg.aloft ? 1.5 : (row.shownCard !== "plain" ? 1 : 0)
-            border.color: row.finished || bg.aloft ? row.accent : Qt.alpha(Kirigami.Theme.textColor, 0.1)
+            border.color: row.finished || bg.aloft ? row.ringColor : Qt.alpha(Kirigami.Theme.textColor, 0.1)
         }
     }
 

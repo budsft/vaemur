@@ -13,7 +13,10 @@ Item {
     readonly property bool finished: has && f.state === 3
     readonly property double leftMs: !has ? 0 : (running ? Math.max(0, Math.min(f.spanMs > 0 ? f.spanMs : Infinity, f.endMs - Clock.now))
                                                        : f.remainingMs)
-    readonly property color accent: has ? Ui.accentColor(f.accent) : Ui.accent
+    readonly property color accent: Ui.partColor(has ? f.accent : Ui.group.accentKey,
+                                                has ? f.colorParts : Ui.group.colorParts, "ring")
+    readonly property color buttonColor: Ui.partColor(has ? f.accent : Ui.group.accentKey,
+                                                     has ? f.colorParts : Ui.group.colorParts, "button")
     readonly property string startKey: has ? f.id + ":" + f.startSerial : ""
 
     onStartKeyChanged: {
@@ -55,7 +58,7 @@ Item {
             width: 22
             height: 22
             isMask: true
-            color: mini.accent
+            color: mini.buttonColor
             source: !mini.has ? "list-add"
                 : mini.finished ? "dialog-ok-apply"
                 : mini.running ? "media-playback-pause" : "media-playback-start"

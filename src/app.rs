@@ -131,6 +131,9 @@ pub mod qobject {
         fn add_group(self: Pin<&mut App>, name: &QString, icon: &QString, accent: &QString) -> i32;
         #[qinvokable]
         fn edit_group(self: Pin<&mut App>, group: i32, name: &QString, icon: &QString, accent: &QString);
+        /// Chooses what the group's timers show their color on.
+        #[qinvokable]
+        fn set_group_color_parts(self: Pin<&mut App>, group: i32, ring: bool, button: bool, card: bool);
         #[qinvokable]
         fn remove_group(self: Pin<&mut App>, group: i32) -> bool;
         #[qinvokable]
@@ -485,6 +488,7 @@ impl qobject::App {
                     "name": g.name,
                     "icon": g.icon,
                     "accent": g.accent,
+                    "colorParts": g.color_parts,
                     "count": g.timers.len(),
                     "running": running,
                     "finished": finished,
@@ -507,6 +511,7 @@ impl qobject::App {
                     "row": ti,
                     "groupName": g.name,
                     "accent": t.color_in(g),
+                    "colorParts": g.color_parts,
                     "icon": g.icon,
                     "label": t.label,
                     "state": t.state.code(),
@@ -642,6 +647,18 @@ impl qobject::App {
             if crate::model::valid_color(&accent, false) {
                 g.accent = accent;
             }
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
+    pub fn set_group_color_parts(mut self: Pin<&mut Self>, group: i32, ring: bool, button: bool, card: bool) {
+        {
+            let mut rust = self.as_mut().rust_mut();
+            let Some(g) = rust.state.groups.get_mut(idx(group)) else {
+                return;
+            };
+            g.color_parts = crate::model::ColorParts { ring, button, card };
         }
         self.as_mut().refresh(false);
         self.persist();
