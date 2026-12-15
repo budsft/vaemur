@@ -1451,6 +1451,18 @@ impl State {
             .count()
     }
 
+    /// Ids of the finished timers, comma-separated: those whose
+    /// notification may still be up.
+    pub fn finished_ids(&self) -> String {
+        self.groups
+            .iter()
+            .flat_map(|g| &g.timers)
+            .filter(|t| matches!(t.state, TimerState::Finished { .. }))
+            .map(|t| t.id.to_string())
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
     /// Finds a timer by id: (group, timer).
     pub fn find(&self, id: u32) -> Option<(usize, usize)> {
         self.groups
@@ -1772,6 +1784,28 @@ mod tests {
         assert_eq!(s.find(id), Some((0, a)));
         assert_eq!(s.dismiss_all(), vec![(0, a), (0, b)]);
         assert_eq!(s.ringing_count(), 0);
+    }
+
+    #[test]
+    fn finished_ids_list_timers_until_something_is_done_about_them() {
+        let mut s = state();
+        let ids: Vec<u32> = (0..4)
+            .map(|_| {
+                let t = s.add_timer(0, "x", 1000, AnimChoice::None, false, true).unwrap();
+                s.start(0, t, 0);
+                s.groups[0].timers[t].id
+            })
+            .collect();
+        assert_eq!(s.finished_ids(), "");
+        s.settings.sound = false; // silent ones keep their notification too
+        s.process_due(2000);
+        assert_eq!(s.finished_ids(), format!("{},{},{},{}", ids[0], ids[1], ids[2], ids[3]));
+        s.dismiss(0, 0);
+        s.add_time(0, 1, 60_000, 3000);
+        s.reset(0, 2);
+        assert_eq!(s.finished_ids(), ids[3].to_string());
+        s.remove_timer(0, 3);
+        assert_eq!(s.finished_ids(), "");
     }
 
     #[test]

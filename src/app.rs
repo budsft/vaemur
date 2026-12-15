@@ -43,6 +43,8 @@ pub mod qobject {
         #[qproperty(i32, ringing_count, cxx_name = "ringingCount", READ, NOTIFY)]
         /// The chime the ringing plays (empty when nothing rings).
         #[qproperty(QString, ringing_chime, cxx_name = "ringingChime", READ, NOTIFY)]
+        /// Ids of the finished timers, comma-separated.
+        #[qproperty(QString, finished_ids, cxx_name = "finishedIds", READ, NOTIFY)]
         type App = super::AppRust;
     }
 
@@ -296,6 +298,7 @@ pub struct AppRust {
     active_count: i32,
     ringing_count: i32,
     ringing_chime: QString,
+    finished_ids: QString,
     state: State,
     path: PathBuf,
 }
@@ -312,6 +315,7 @@ impl Default for AppRust {
             active_count: 0,
             ringing_count: 0,
             ringing_chime: QString::default(),
+            finished_ids: QString::default(),
             state: State::default(),
             path: store::default_path(),
         }
@@ -530,6 +534,7 @@ impl qobject::App {
         let active = (state.count_state(1) + state.count_state(2) + state.count_state(3)) as i32;
         let ringing = state.ringing_count() as i32;
         let ringing_chime = qs(&state.ringing_chime());
+        let finished_ids = qs(&state.finished_ids());
         let settings_json = settings_too.then(|| qs(&serde_json::to_string(&state.settings).unwrap_or_default()));
         let current = state.current_group as i32;
 
@@ -541,6 +546,7 @@ impl qobject::App {
         let active_changed = rust.active_count != active;
         let ringing_changed = rust.ringing_count != ringing;
         let chime_changed = rust.ringing_chime != ringing_chime;
+        let finished_changed = rust.finished_ids != finished_ids;
         let current_changed = rust.current_group != current;
         let settings_changed = settings_json.as_ref().is_some_and(|s| *s != rust.settings_json);
         rust.groups_json = groups_json;
@@ -550,6 +556,7 @@ impl qobject::App {
         rust.active_count = active;
         rust.ringing_count = ringing;
         rust.ringing_chime = ringing_chime;
+        rust.finished_ids = finished_ids;
         rust.current_group = current;
         if let Some(s) = settings_json {
             rust.settings_json = s;
@@ -569,6 +576,9 @@ impl qobject::App {
         }
         if active_changed {
             self.as_mut().active_count_changed();
+        }
+        if finished_changed {
+            self.as_mut().finished_ids_changed();
         }
         if chime_changed {
             self.as_mut().ringing_chime_changed();
