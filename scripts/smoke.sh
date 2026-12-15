@@ -21,6 +21,7 @@ for d in flip fade drop drum decode none random roll; do steps="$steps;set digit
 steps="$steps;digits 0 flip;digits 1 random;wait 1100;view compact;wait 1100;view mini;wait 1100;view regular;digits 0 inherit;digits 1 inherit"
 for i in 0 1 2 3 4 5 6 7; do steps="$steps;open settings;section $i;wait 300;close"; done
 steps="$steps;color 0 #ec4899;color 1 none;accent #f97316;parts 1 0 0;wait 150;parts 0 1 1;wait 150;open group;wait 300;close;view compact;wait 300;view regular;color 0 inherit"
+steps="$steps;ownparts 0 1 0 0;wait 150;edit 0;tab 1;wait 300;close;view focus;wait 300;view mini;wait 300;view regular;ownparts 0"
 steps="$steps;routine 1 1;edit 1;tab 1;wait 300;tab 2;wait 300;close"
 steps="$steps;endsat 0 1050;reset 0;wait 150;toggle 0;wait 300;view mini;wait 300;view regular;edit 0;wait 300;close;reset 0;endsat 0 -1"
 steps="$steps;open timer;wait 300;close;open template;wait 300;tab 1;wait 300;close"

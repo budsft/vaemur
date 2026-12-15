@@ -42,6 +42,7 @@ EditorShell {
             App.setTimerCard(g, r, cardLook.value)
             App.setTimerDigits(g, r, digits.value)
             App.setTimerColor(g, r, colorPick.value)
+            App.setTimerColorParts(g, r, parts.value ? JSON.stringify(parts.value) : "")
             App.setTimerLight(g, r, ringLight.value)
             if (start && (routineJson || endsAt >= 0))
                 App.toggle(g, r)
@@ -114,6 +115,14 @@ EditorShell {
             value: page.existing ? page.existing.color : "inherit"
             Layout.topMargin: 6
         }
+        ColorPartsPicker {
+            id: parts
+            Kirigami.FormData.label: "Color on:"
+            colorKey: colorPick.value === "inherit" ? Ui.group.accentKey : colorPick.value
+            value: page.existing ? page.existing.colorParts : null
+            groupParts: Ui.group.colorParts
+            look: Util.resolveCard(cardLook.value, "inherit", cardLook.inheritsFrom, cardLook.shuffle)
+        }
         // The color stands apart from the styles below it.
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
@@ -124,7 +133,7 @@ EditorShell {
             Layout.fillWidth: true
             value: page.existing ? page.existing.animation : "inherit"
             inheritsFrom: page.tpl.animation !== "inherit" ? page.tpl.animation : Ui.settings.animation
-            accent: page.accent
+            accent: parts.ringColor
         }
         ProgressPicker {
             id: progressStyle
@@ -132,7 +141,7 @@ EditorShell {
             Layout.fillWidth: true
             value: page.existing ? page.existing.progress : (page.tpl.progress || "inherit")
             inheritsFrom: page.tpl.progress && page.tpl.progress !== "inherit" ? page.tpl.progress : Ui.settings.progress
-            accent: page.accent
+            accent: parts.ringColor
         }
         LightPicker {
             id: ringLight
@@ -140,7 +149,7 @@ EditorShell {
             Layout.fillWidth: true
             value: page.existing ? page.existing.light : (page.tpl.light || "inherit")
             inheritsFrom: page.tpl.light && page.tpl.light !== "inherit" ? page.tpl.light : Ui.settings.ring_light
-            accent: page.accent
+            accent: parts.ringColor
         }
         CardPicker {
             id: cardLook
@@ -148,7 +157,7 @@ EditorShell {
             Layout.fillWidth: true
             value: page.existing ? page.existing.card : (page.tpl.card || "inherit")
             inheritsFrom: page.tpl.card && page.tpl.card !== "inherit" ? page.tpl.card : Ui.settings.card_look
-            accent: page.accent
+            accent: parts.lookColor
         }
         DigitPicker {
             id: digits
@@ -156,7 +165,7 @@ EditorShell {
             Layout.fillWidth: true
             value: page.existing ? page.existing.digits : (page.tpl.digits || "inherit")
             inheritsFrom: page.tpl.digits && page.tpl.digits !== "inherit" ? page.tpl.digits : Ui.settings.digits
-            accent: page.accent
+            accent: parts.ringColor
         }
     }
 

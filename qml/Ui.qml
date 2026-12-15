@@ -36,7 +36,7 @@ QtObject {
         return !key || key === "none" ? ui.neutral : key
     }
     /// The same for one part ("ring", "button" or "card") of a timer, gray
-    /// when the group keeps its color off that part.
+    /// when the color is kept off that part.
     function partColor(key, parts, part, onDark) {
         const none = !key || key === "none" || (parts && !parts[part])
         return none ? (onDark ? ui.neutralOnDark : ui.neutral) : key

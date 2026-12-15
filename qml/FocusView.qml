@@ -65,6 +65,7 @@ Item {
                     round: slot.model.round
                     digitStyle: slot.model.digitStyle
                     colorChoice: slot.model.colorChoice
+                    colorPartsJson: slot.model.colorPartsJson
                     endsAt: slot.model.endsAt
                     ringLight: slot.model.ringLight
                     total: view.count
