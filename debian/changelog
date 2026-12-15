@@ -1,3 +1,20 @@
+vaemur (0.3.0) unstable; urgency=medium
+
+  * Ends at: a timer that counts down to a time of day, once or every day,
+    next to Duration and Routine.
+  * Ring light: the Classic ring becomes a neon tube that lights up its
+    card, dimming as the time runs down. It works with every progress
+    style; turn it on in Settings, a group's template or a timer.
+  * New card looks: Fire, Forest and Meadow.
+  * Choose whether a color shows on the ring, the button and the card look,
+    for a whole group or a single timer.
+  * The notification of a finished timer stays until you dismiss it, add
+    time or deal with the timer in the window.
+  * Rolling digits move smoothly, at the display's refresh rate.
+  * New groups start with no color.
+
+ -- budsft <budsft@users.noreply.github.com>  Tue, 15 Dec 2026 01:53:50 -0700
+
 vaemur (0.2.3) unstable; urgency=medium
 
   * Interface size: scale the whole window from 80% to 120% in Settings,

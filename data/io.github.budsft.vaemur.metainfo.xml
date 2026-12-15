@@ -69,6 +69,20 @@
     <binary>vaemur</binary>
   </provides>
   <releases>
+    <release version="0.3.0" date="2026-12-15">
+      <description>
+        <p>Timers for a time of day, neon light and new card looks:</p>
+        <ul>
+          <li>Ends at: a timer that counts down to a time of day, once or every day</li>
+          <li>Ring light: a neon ring that lights up its card, for every progress style</li>
+          <li>New card looks: Fire, Forest and Meadow</li>
+          <li>Choose whether a color shows on the ring, the button and the card look, for a group or a single timer</li>
+          <li>The notification of a finished timer stays until you deal with it</li>
+          <li>Rolling digits move smoothly, at the display's refresh rate</li>
+          <li>New groups start with no color</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.3" date="2026-12-14">
       <description>
         <p>Rings your way, and a calmer start:</p>
