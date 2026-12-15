@@ -24,22 +24,25 @@ EditorShell {
 
     function save(start) {
         const g = App.currentGroup
-        const routineJson = routineSwitch.routine && routineLoader.item ? routineLoader.item.json() : ""
+        const routineJson = kind.routine && routineLoader.item ? routineLoader.item.json() : ""
         let r = row
-        // A routine is set before starting, since setting one starts over.
+        const endsAt = kind.endsAt ? endTime.minute : -1
+        // A routine or an end time is set before starting, since setting one
+        // starts over.
         if (isNew)
             r = App.addCustomTimer(g, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked,
-                                   start && !routineJson)
+                                   start && !routineJson && endsAt < 0)
         else
             App.editTimer(g, row, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked)
         if (r >= 0) {
             App.setTimerRoutine(g, r, routineJson)
+            App.setTimerEndsAt(g, r, endsAt)
             App.setTimerChime(g, r, chime.value)
             App.setTimerProgress(g, r, progressStyle.value)
             App.setTimerCard(g, r, cardLook.value)
             App.setTimerDigits(g, r, digits.value)
             App.setTimerColor(g, r, colorPick.value)
-            if (start && routineJson)
+            if (start && (routineJson || endsAt >= 0))
                 App.toggle(g, r)
         }
         page.done()
@@ -66,20 +69,27 @@ EditorShell {
             }
             QQC2.Label { text: "Kind:"; Layout.alignment: Qt.AlignRight }
             TimerKind {
-                id: routineSwitch
-                routine: page.existing ? !!page.existing.routine : !!page.tpl.routine
+                id: kind
+                value: page.existing ? of(page.existing.routine, page.existing.endsAt)
+                                     : of(page.tpl.routine, page.tpl.ends_at)
             }
         }
         DurationPicker {
             id: duration
             Layout.fillWidth: true
-            visible: !routineSwitch.routine
+            visible: kind.value === "duration"
             initialMs: page.existing ? page.existing.durationMs : page.tpl.duration_ms
+        }
+        EndsAtPicker {
+            id: endTime
+            Layout.fillWidth: true
+            visible: kind.endsAt
+            initial: page.existing ? page.existing.endsAt : (page.tpl.ends_at ?? -1)
         }
         Loader {
             id: routineLoader
             Layout.fillWidth: true
-            active: routineSwitch.routine
+            active: kind.routine
             visible: active
             sourceComponent: RoutineEditor {
                 initial: page.existing ? page.existing.routine : page.tpl.routine
@@ -147,8 +157,8 @@ EditorShell {
         QQC2.Switch {
             id: repeat
             Kirigami.FormData.label: "Repeat:"
-            enabled: !routineSwitch.routine
-            text: routineSwitch.routine ? "Set by the routine's rounds" : "Start again when done"
+            enabled: !kind.routine
+            text: kind.routine ? "Set by the routine's rounds" : kind.endsAt ? "Every day at this time" : "Start again when done"
             checked: page.existing ? page.existing.repeat : page.tpl.repeat
         }
         QQC2.Switch {

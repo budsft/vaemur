@@ -1,6 +1,7 @@
 //! Pure timer state: groups, templates, timers, settings and every state
 //! transition. No Qt in here, so all of it is unit tested.
 
+use crate::localtime::{next_time_of_day, DAY_MINUTES};
 use serde::{Deserialize, Serialize};
 
 pub const SCHEMA_VERSION: u32 = 1;
@@ -472,6 +473,10 @@ pub struct Timer {
     /// Steps to play instead of one countdown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub routine: Option<Routine>,
+    /// Counts down to this time of day (a minute, local time) instead of
+    /// for `duration_ms`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ends_at: Option<u32>,
     /// Where a routine is: its step and round (0-based).
     #[serde(default, skip_serializing_if = "is_zero_usize")]
     pub step: usize,
@@ -570,6 +575,9 @@ pub struct Template {
     /// New timers play these steps instead of one countdown.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub routine: Option<Routine>,
+    /// New timers count down to this time of day (see `Timer::ends_at`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ends_at: Option<u32>,
     pub auto_start: bool,
 }
 
@@ -586,6 +594,7 @@ impl Default for Template {
             card: inherit(),
             digits: inherit(),
             routine: None,
+            ends_at: None,
             auto_start: false,
         }
     }
@@ -719,6 +728,8 @@ pub struct Finished {
     /// The chime to play (resolved, never "random" or "inherit").
     pub chime: String,
     pub repeating: bool,
+    /// Repeating at a time of day: the next round is tomorrow's.
+    pub daily: bool,
     /// A routine moved on to this step: a cue, not a finish.
     pub step: Option<String>,
     /// Whether that step change wants its cue sound.
@@ -777,6 +788,11 @@ impl Default for State {
         }
         s
     }
+}
+
+/// A time of day from the UI (a negative minute means none).
+pub fn valid_ends_at(minute: i32) -> Option<u32> {
+    u32::try_from(minute).ok().filter(|m| *m < DAY_MINUTES)
 }
 
 fn clamp_duration(ms: i64) -> i64 {
@@ -857,6 +873,7 @@ impl State {
                 g.accent = DEFAULT_ACCENT.into();
             }
             g.template.duration_ms = clamp_duration(g.template.duration_ms);
+            g.template.ends_at = g.template.ends_at.filter(|m| *m < DAY_MINUTES);
             if !valid_chime(&g.template.chime, true) {
                 g.template.chime = inherit();
             }
@@ -871,6 +888,7 @@ impl State {
             }
             for t in &mut g.timers {
                 t.duration_ms = clamp_duration(t.duration_ms);
+                t.ends_at = t.ends_at.filter(|m| *m < DAY_MINUTES);
                 if !valid_chime(&t.chime, true) {
                     t.chime = inherit();
                 }
@@ -966,6 +984,7 @@ impl State {
         self.groups[g].timers[idx].card = tpl.card;
         self.groups[g].timers[idx].digits = tpl.digits;
         self.groups[g].timers[idx].routine = tpl.routine;
+        self.groups[g].timers[idx].ends_at = tpl.ends_at;
         if tpl.auto_start {
             self.start(g, idx, now);
         }
@@ -1000,6 +1019,7 @@ impl State {
             color: inherit(),
             state: TimerState::Idle,
             routine: None,
+            ends_at: None,
             step: 0,
             round: 0,
             span_ms: 0,
@@ -1078,6 +1098,9 @@ impl State {
         if timer.routine == routine {
             return false;
         }
+        if routine.is_some() {
+            timer.ends_at = None;
+        }
         timer.routine = routine;
         timer.step = 0;
         timer.round = 0;
@@ -1085,6 +1108,40 @@ impl State {
         if !matches!(timer.state, TimerState::Idle) {
             timer.state = TimerState::Idle;
         }
+        true
+    }
+
+    /// Makes a timer count down to a time of day (or for its duration again
+    /// with None). A running one is aimed at its new time, or stops when it
+    /// changes kind.
+    pub fn set_timer_ends_at(&mut self, g: usize, t: usize, ends_at: Option<u32>, now: i64) -> bool {
+        let Some(timer) = self.timer_mut(g, t) else {
+            return false;
+        };
+        let ends_at = ends_at.filter(|m| *m < DAY_MINUTES);
+        if timer.ends_at == ends_at {
+            return false;
+        }
+        match (timer.state, timer.ends_at, ends_at) {
+            (TimerState::Running { end_ms }, Some(_), Some(minute)) => {
+                // The run keeps the part it has behind it.
+                let elapsed = (timer.span() - (end_ms - now)).max(0);
+                let end_ms = next_time_of_day(minute, now);
+                timer.span_ms = elapsed + end_ms - now;
+                timer.state = TimerState::Running { end_ms };
+            }
+            (TimerState::Finished { .. }, _, _) => {}
+            _ => {
+                timer.state = TimerState::Idle;
+                timer.span_ms = 0;
+            }
+        }
+        if ends_at.is_some() {
+            timer.routine = None;
+            timer.step = 0;
+            timer.round = 0;
+        }
+        timer.ends_at = ends_at;
         true
     }
 
@@ -1245,6 +1302,11 @@ impl State {
             timer.span_ms = 0;
             timer.last_anim = anim;
             timer.start_serial = timer.start_serial.wrapping_add(1);
+            if let Some(minute) = timer.ends_at {
+                let end_ms = next_time_of_day(minute, now);
+                timer.state = TimerState::Running { end_ms };
+                timer.span_ms = end_ms - now;
+            }
         }
         true
     }
@@ -1252,7 +1314,8 @@ impl State {
     /// Holds a run that has just started for its start animation (`ms`, at
     /// most 3 s): it counts from when the animation ends, so the ring and
     /// the time start full rather than part-way down. Once per start: a run
-    /// with more than its span left is already held.
+    /// with more than its span left is already held. Never for a timer that
+    /// ends at a time of day: that time doesn't wait.
     pub fn hold_start(&mut self, g: usize, t: usize, ms: i64, now: i64) -> bool {
         let Some(timer) = self.timer_mut(g, t) else {
             return false;
@@ -1262,16 +1325,23 @@ impl State {
         };
         let span = timer.span();
         // Only right after a start, and only once.
-        if !(1..=3000).contains(&ms) || end_ms - now > span || span - (end_ms - now) > 1500 {
+        if timer.ends_at.is_some() || !(1..=3000).contains(&ms) || end_ms - now > span || span - (end_ms - now) > 1500 {
             return false;
         }
         timer.state = TimerState::Running { end_ms: end_ms + ms };
         true
     }
 
+    /// Pauses a running timer. One that ends at a time of day has nothing to
+    /// hold on to, so it stops; started again, it aims for the same time.
     pub fn pause(&mut self, g: usize, t: usize, now: i64) -> bool {
         match self.timer_mut(g, t) {
             Some(timer) => match timer.state {
+                TimerState::Running { .. } if timer.ends_at.is_some() => {
+                    timer.state = TimerState::Idle;
+                    timer.span_ms = 0;
+                    true
+                }
                 TimerState::Running { end_ms } => {
                     let span = timer.span();
                     timer.state = TimerState::Paused {
@@ -1307,14 +1377,20 @@ impl State {
     }
 
     /// Adds time: extends a running or paused countdown, lengthens an idle
-    /// timer, and snoozes a finished one.
+    /// timer (or moves its time of day), and snoozes a finished one.
     pub fn add_time(&mut self, g: usize, t: usize, ms: i64, now: i64) -> bool {
         let Some(timer) = self.timer_mut(g, t) else {
             return false;
         };
         timer.state = match timer.state {
             TimerState::Idle => {
-                timer.duration_ms = clamp_duration(timer.duration_ms + ms);
+                match timer.ends_at {
+                    Some(minute) => {
+                        let moved = i64::from(minute) + ms / 60_000;
+                        timer.ends_at = Some(moved.rem_euclid(i64::from(DAY_MINUTES)) as u32);
+                    }
+                    None => timer.duration_ms = clamp_duration(timer.duration_ms + ms),
+                }
                 TimerState::Idle
             }
             TimerState::Running { end_ms } => {
@@ -1416,12 +1492,17 @@ impl State {
                         sound: timer.sound,
                         chime: String::new(),
                         repeating: false,
+                        daily: false,
                         step: (!done).then(|| r.steps[step].label.clone()),
                         cue: r.cue,
                     });
                     continue;
                 }
-                if timer.repeat && timer.duration_ms > 0 {
+                if let (true, Some(minute)) = (timer.repeat, timer.ends_at) {
+                    let end_ms = next_time_of_day(minute, now);
+                    timer.state = TimerState::Running { end_ms };
+                    timer.span_ms = end_ms - now;
+                } else if timer.repeat && timer.duration_ms > 0 {
                     let behind = now - end_ms;
                     let cycles = behind / timer.duration_ms + 1;
                     timer.state = TimerState::Running {
@@ -1440,6 +1521,7 @@ impl State {
                     sound: timer.sound,
                     chime: String::new(),
                     repeating: timer.repeat,
+                    daily: timer.repeat && timer.ends_at.is_some(),
                     step: None,
                     cue: false,
                 });
@@ -2138,6 +2220,78 @@ mod tests {
         };
         s.set_timer_routine(0, a, Some(empty));
         assert!(s.groups[0].timers[a].routine.is_none());
+    }
+
+    #[test]
+    fn timers_can_end_at_a_time_of_day() {
+        use crate::localtime::minute_of_day;
+        let now = 1_797_000_012_345;
+        let minute = (minute_of_day(now) + 90) % DAY_MINUTES;
+        let mut s = state();
+        let t = s.add_timer(0, "Bus", 60_000, AnimChoice::None, false, true).unwrap();
+        assert!(s.set_timer_ends_at(0, t, Some(minute), now));
+        s.start(0, t, now);
+        let end = next_time_of_day(minute, now);
+        let timer = &s.groups[0].timers[t];
+        assert_eq!(timer.state, TimerState::Running { end_ms: end });
+        assert_eq!(timer.span(), end - now, "the ring starts full");
+        assert!(
+            !s.hold_start(0, t, 1400, now),
+            "the clock doesn't wait for the animation"
+        );
+
+        // Pausing stops it; started later, it still ends at the same time.
+        assert!(s.pause(0, t, now + 60_000));
+        assert_eq!(s.groups[0].timers[t].state, TimerState::Idle);
+        s.start(0, t, now + 600_000);
+        assert_eq!(s.groups[0].timers[t].state, TimerState::Running { end_ms: end });
+
+        // A new time re-aims the run, keeping what is behind it.
+        let later = (minute + 30) % DAY_MINUTES;
+        assert!(s.set_timer_ends_at(0, t, Some(later), now + 900_000));
+        let timer = &s.groups[0].timers[t];
+        assert_eq!(
+            timer.state,
+            TimerState::Running {
+                end_ms: end + 1_800_000
+            }
+        );
+        assert_eq!(timer.span(), end + 1_800_000 - (now + 600_000));
+
+        let (_, f) = s.process_due(end + 1_800_000);
+        assert!(!f[0].repeating && !f[0].daily);
+        s.dismiss(0, t);
+
+        // +1 min moves an idle one's time; repeating means every day.
+        s.add_time(0, t, 60_000, now);
+        assert_eq!(s.groups[0].timers[t].ends_at, Some((later + 1) % DAY_MINUTES));
+        s.groups[0].timers[t].repeat = true;
+        s.start(0, t, now);
+        let due = s.next_due().unwrap();
+        let (_, f) = s.process_due(due + 5);
+        assert!(f[0].repeating && f[0].daily);
+        let next = s.next_due().unwrap();
+        assert!((23 * 3_600_000..=25 * 3_600_000).contains(&(next - due)));
+
+        // It is one kind of timer at a time.
+        s.set_timer_routine(0, t, Some(breathing()));
+        assert_eq!(s.groups[0].timers[t].ends_at, None);
+        s.set_timer_ends_at(0, t, Some(5), now);
+        assert!(s.groups[0].timers[t].routine.is_none());
+        s.set_timer_ends_at(0, t, None, now);
+        assert_eq!(s.groups[0].timers[t].ends_at, None);
+
+        // Templates pass it on, and nonsense is dropped.
+        s.groups[1].template.ends_at = Some(600);
+        let u = s.add_from_template(1, now).unwrap();
+        assert_eq!(s.groups[1].timers[u].ends_at, Some(600));
+        s.groups[1].timers[u].ends_at = Some(1440);
+        s.normalize();
+        assert_eq!(s.groups[1].timers[u].ends_at, None);
+        assert_eq!(
+            (valid_ends_at(-1), valid_ends_at(0), valid_ends_at(1440)),
+            (None, Some(0), None)
+        );
     }
 
     #[test]

@@ -113,7 +113,7 @@ TimerItem {
                 height: width
                 isMask: true
                 color: row.buttonColor
-                source: row.finished ? "dialog-ok-apply" : row.running ? "media-playback-pause" : "media-playback-start"
+                source: row.primaryIcon
                 opacity: dialHover.hovered || !row.running ? 1 : 0.0
             }
             HoverHandler { id: dialHover; cursorShape: Qt.PointingHandCursor }
@@ -137,7 +137,7 @@ TimerItem {
             }
             Text {
                 width: parent.width
-                text: row.subtitle + (row.repeat && !row.isRoutine ? " · repeats" : "")
+                text: row.subtitle + (row.repeat && !row.isRoutine && !(row.endsAtTime && row.idle) ? " · repeats" : "")
                 elide: Text.ElideRight
                 color: row.finished || row.subtitleStrong ? row.ringColor : Kirigami.Theme.disabledTextColor
                 font.weight: row.subtitleStrong ? Font.DemiBold : Font.Normal

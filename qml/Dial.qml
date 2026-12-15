@@ -288,8 +288,8 @@ Item {
             color: Kirigami.Theme.textColor
             accent: dial.accent
             style: dial.digitStyle
-            font.pixelSize: Math.max(10, dial.width * (dial.textBelow ? (dial.shownTime.length > 5 ? 0.12 : 0.15)
-                                                                  : (dial.shownTime.length > 5 ? 0.19 : 0.235)) * dial.textScale)
+            font.pixelSize: Math.max(10, dial.width * (dial.textBelow ? (dial.shownTime.length > 7 ? 0.105 : dial.shownTime.length > 5 ? 0.12 : 0.15)
+                                                                  : (dial.shownTime.length > 7 ? 0.165 : dial.shownTime.length > 5 ? 0.19 : 0.235)) * dial.textScale)
             font.weight: Font.Medium
             font.features: { "tnum": 1 }
         }

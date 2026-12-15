@@ -173,8 +173,8 @@ TimerItem {
                 size: 42 * card.s
                 fill: card.buttonColor
                 iconColor: Util.ink(card.buttonColor)
-                icon: card.finished ? "dialog-ok-apply" : card.running ? "media-playback-pause" : "media-playback-start"
-                tip: card.finished ? "Dismiss" : card.running ? "Pause" : "Start"
+                icon: card.primaryIcon
+                tip: card.primaryTip
                 onClicked: card.primary()
             }
             IconButton {

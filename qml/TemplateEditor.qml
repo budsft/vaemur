@@ -28,7 +28,8 @@ EditorShell {
         App.setTemplateCard(page.groupIndex, cardLook.value)
         App.setTemplateDigits(page.groupIndex, digits.value)
         App.setTemplateRoutine(page.groupIndex,
-                               routineSwitch.routine && routineLoader.item ? routineLoader.item.json() : "")
+                               kind.routine && routineLoader.item ? routineLoader.item.json() : "")
+        App.setTemplateEndsAt(page.groupIndex, kind.endsAt ? endTime.minute : -1)
         if (addTimer) {
             App.currentGroup = page.groupIndex
             App.addTimer(page.groupIndex)
@@ -57,8 +58,8 @@ EditorShell {
             }
             QQC2.Label { text: "Kind:"; Layout.alignment: Qt.AlignRight }
             TimerKind {
-                id: routineSwitch
-                routine: !!page.tpl.routine
+                id: kind
+                value: of(page.tpl.routine, page.tpl.ends_at)
             }
             QQC2.Label { text: "Start:"; Layout.alignment: Qt.AlignRight }
             QQC2.Switch {
@@ -70,13 +71,19 @@ EditorShell {
         DurationPicker {
             id: duration
             Layout.fillWidth: true
-            visible: !routineSwitch.routine
+            visible: kind.value === "duration"
             initialMs: page.tpl.duration_ms
+        }
+        EndsAtPicker {
+            id: endTime
+            Layout.fillWidth: true
+            visible: kind.endsAt
+            initial: page.tpl.ends_at ?? -1
         }
         Loader {
             id: routineLoader
             Layout.fillWidth: true
-            active: routineSwitch.routine
+            active: kind.routine
             visible: active
             sourceComponent: RoutineEditor {
                 initial: page.tpl.routine
@@ -122,8 +129,8 @@ EditorShell {
         QQC2.Switch {
             id: repeat
             Kirigami.FormData.label: "Repeat:"
-            enabled: !routineSwitch.routine
-            text: routineSwitch.routine ? "Set by the routine's rounds" : "Start again when done"
+            enabled: !kind.routine
+            text: kind.routine ? "Set by the routine's rounds" : kind.endsAt ? "Every day at this time" : "Start again when done"
             checked: page.tpl.repeat
         }
         QQC2.Switch {
