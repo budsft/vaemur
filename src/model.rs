@@ -169,6 +169,15 @@ pub fn valid_ring_weight(weight: &str) -> bool {
     RING_WEIGHTS.contains(&weight)
 }
 
+/// How strongly a ring or shape lights up the card under it
+/// (qml/RingLight.qml). A choice is one of these, or (for templates and
+/// timers) "inherit".
+pub const RING_LIGHTS: &[&str] = &["off", "soft", "bright"];
+
+pub fn valid_ring_light(choice: &str, allow_inherit: bool) -> bool {
+    (allow_inherit && choice == "inherit") || RING_LIGHTS.contains(&choice)
+}
+
 /// How a ring's arc ends: cut square, slightly rounded, round, or fading out.
 pub const RING_ENDS: &[&str] = &["flat", "soft", "round", "fade"];
 
@@ -465,6 +474,9 @@ pub struct Timer {
     /// A digit style, "random" or "inherit" (the group template's).
     #[serde(default = "inherit")]
     pub digits: String,
+    /// A ring light or "inherit" (the group template's).
+    #[serde(default = "inherit")]
+    pub light: String,
     /// "#rrggbb", "none" or "inherit" (the group's color).
     #[serde(default = "inherit")]
     pub color: String,
@@ -572,6 +584,8 @@ pub struct Template {
     pub card: String,
     /// A digit style, "random" or "inherit" (the global setting).
     pub digits: String,
+    /// A ring light or "inherit" (the global setting).
+    pub light: String,
     /// New timers play these steps instead of one countdown.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub routine: Option<Routine>,
@@ -593,6 +607,7 @@ impl Default for Template {
             progress: inherit(),
             card: inherit(),
             digits: inherit(),
+            light: inherit(),
             routine: None,
             ends_at: None,
             auto_start: false,
@@ -634,6 +649,8 @@ pub struct Settings {
     pub smooth_ring: bool,
     /// How thick the progress rings are: one of `RING_WEIGHTS`.
     pub ring_weight: String,
+    /// The light rings cast on their cards: one of `RING_LIGHTS`.
+    pub ring_light: String,
     /// How the Classic ring's arc ends: one of `RING_ENDS`.
     pub ring_ends: String,
     /// How the animated rings' arcs end: one of `RING_ENDS`.
@@ -702,6 +719,7 @@ impl Default for Settings {
             keep_above_mini: true,
             smooth_ring: false,
             ring_weight: "medium".into(),
+            ring_light: "off".into(),
             ring_ends: "flat".into(),
             animated_ring_ends: "round".into(),
             sound: true,
@@ -859,6 +877,9 @@ impl State {
         if !valid_ring_weight(&self.settings.ring_weight) {
             self.settings.ring_weight = "medium".into();
         }
+        if !valid_ring_light(&self.settings.ring_light, false) {
+            self.settings.ring_light = "off".into();
+        }
         if !valid_ring_ends(&self.settings.ring_ends) {
             self.settings.ring_ends = "flat".into();
         }
@@ -886,7 +907,13 @@ impl State {
             if !valid_digits(&g.template.digits, true) {
                 g.template.digits = inherit();
             }
+            if !valid_ring_light(&g.template.light, true) {
+                g.template.light = inherit();
+            }
             for t in &mut g.timers {
+                if !valid_ring_light(&t.light, true) {
+                    t.light = inherit();
+                }
                 t.duration_ms = clamp_duration(t.duration_ms);
                 t.ends_at = t.ends_at.filter(|m| *m < DAY_MINUTES);
                 if !valid_chime(&t.chime, true) {
@@ -983,6 +1010,7 @@ impl State {
         self.groups[g].timers[idx].progress = tpl.progress;
         self.groups[g].timers[idx].card = tpl.card;
         self.groups[g].timers[idx].digits = tpl.digits;
+        self.groups[g].timers[idx].light = tpl.light;
         self.groups[g].timers[idx].routine = tpl.routine;
         self.groups[g].timers[idx].ends_at = tpl.ends_at;
         if tpl.auto_start {
@@ -1016,6 +1044,7 @@ impl State {
             progress: inherit(),
             card: inherit(),
             digits: inherit(),
+            light: inherit(),
             color: inherit(),
             state: TimerState::Idle,
             routine: None,
@@ -1212,6 +1241,17 @@ impl State {
         match self.timer_mut(g, t) {
             Some(timer) if valid_digits(style, true) => {
                 timer.digits = style.to_owned();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Sets the light a timer's ring casts (a ring light or "inherit").
+    pub fn set_timer_light(&mut self, g: usize, t: usize, light: &str) -> bool {
+        match self.timer_mut(g, t) {
+            Some(timer) if valid_ring_light(light, true) => {
+                timer.light = light.to_owned();
                 true
             }
             _ => false,
@@ -2014,6 +2054,24 @@ mod tests {
         assert_eq!(s.settings.card, "plain");
         let json = serde_json::to_string(&s.settings).unwrap();
         assert!(json.contains("\"card_look\":\"plain\""), "{json}");
+    }
+
+    #[test]
+    fn ring_lights_default_to_off_and_are_validated() {
+        let mut s = state();
+        assert_eq!(s.settings.ring_light, "off");
+        s.groups[0].template.light = "soft".into();
+        let a = s.add_from_template(0, 0).unwrap();
+        assert_eq!(s.groups[0].timers[a].light, "soft", "copied from the template");
+        assert!(s.set_timer_light(0, a, "bright"));
+        assert!(!s.set_timer_light(0, a, "blinding"));
+        s.settings.ring_light = "inherit".into();
+        s.groups[0].template.light = "blinding".into();
+        s.groups[0].timers[a].light = "blinding".into();
+        s.normalize();
+        assert_eq!(s.settings.ring_light, "off");
+        assert_eq!(s.groups[0].template.light, "inherit");
+        assert_eq!(s.groups[0].timers[a].light, "inherit");
     }
 
     #[test]

@@ -11,6 +11,8 @@ Rectangle {
     property bool showDial: true
     property color accent: Ui.accent
     property color ringColor: accent
+    /// The light its ring casts.
+    property string light: "off"
     property color lookColor: accent
     /// Shows a start button too, in this color (transparent: none).
     property color buttonColor: "transparent"
@@ -32,7 +34,16 @@ Rectangle {
             live: sample.live && Ui.motion > 0
         }
     }
+    RingLight {
+        anchors.fill: parent
+        dial: dial
+        level: sample.light
+        radius: sample.radius
+    }
     Dial {
+        id: dial
+        lit: sample.light !== "off"
+        running: lit
         visible: sample.showDial
         anchors.centerIn: parent
         anchors.verticalCenterOffset: -parent.height * (sample.buttonColor.a > 0 ? 0.1 : 0.04)

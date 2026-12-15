@@ -27,6 +27,7 @@ EditorShell {
         App.setTemplateProgress(page.groupIndex, progressStyle.value)
         App.setTemplateCard(page.groupIndex, cardLook.value)
         App.setTemplateDigits(page.groupIndex, digits.value)
+        App.setTemplateLight(page.groupIndex, ringLight.value)
         App.setTemplateRoutine(page.groupIndex,
                                kind.routine && routineLoader.item ? routineLoader.item.json() : "")
         App.setTemplateEndsAt(page.groupIndex, kind.endsAt ? endTime.minute : -1)
@@ -108,6 +109,12 @@ EditorShell {
             Kirigami.FormData.label: "Progress style:"
             Layout.fillWidth: true
             value: page.tpl.progress || "inherit"
+        }
+        LightPicker {
+            id: ringLight
+            Kirigami.FormData.label: "Ring light:"
+            Layout.fillWidth: true
+            value: page.tpl.light || "inherit"
         }
         CardPicker {
             id: cardLook

@@ -193,6 +193,13 @@ pub mod qobject {
         /// The same for a group's template.
         #[qinvokable]
         fn set_template_digits(self: Pin<&mut App>, group: i32, style: &QString);
+        /// Sets the light a timer's ring casts: "off", "soft", "bright" or
+        /// "inherit".
+        #[qinvokable]
+        fn set_timer_light(self: Pin<&mut App>, group: i32, row: i32, light: &QString);
+        /// The same for a group's template.
+        #[qinvokable]
+        fn set_template_light(self: Pin<&mut App>, group: i32, light: &QString);
         /// Sets a timer's color: "#rrggbb", "none" or "inherit" (its group's).
         #[qinvokable]
         fn set_timer_color(self: Pin<&mut App>, group: i32, row: i32, color: &QString);
@@ -299,6 +306,7 @@ const ROLE_ROUND: i32 = 0x0111;
 const ROLE_DIGITS: i32 = 0x0112;
 const ROLE_COLOR: i32 = 0x0113;
 const ROLE_ENDS_AT: i32 = 0x0114;
+const ROLE_LIGHT: i32 = 0x0115;
 
 pub struct AppRust {
     current_group: i32,
@@ -425,6 +433,7 @@ impl qobject::App {
             ROLE_ROUND => QVariant::from(&(t.round as i32)),
             ROLE_DIGITS => QVariant::from(&qs(&t.digits)),
             ROLE_COLOR => QVariant::from(&qs(&t.color)),
+            ROLE_LIGHT => QVariant::from(&qs(&t.light)),
             ROLE_ENDS_AT => QVariant::from(&ends_at_or_none(t.ends_at)),
             _ => QVariant::default(),
         }
@@ -454,6 +463,7 @@ impl qobject::App {
             (ROLE_DIGITS, "digitStyle"),
             (ROLE_COLOR, "colorChoice"),
             (ROLE_ENDS_AT, "endsAt"),
+            (ROLE_LIGHT, "ringLight"),
         ] {
             roles.insert(role, QByteArray::from(name));
         }
@@ -541,6 +551,8 @@ impl qobject::App {
                     "templateProgress": g.template.progress,
                     "digits": t.digits,
                     "templateDigits": g.template.digits,
+                    "light": t.light,
+                    "templateLight": g.template.light,
                 })
             }
             None => serde_json::Value::Null,
@@ -854,6 +866,27 @@ impl qobject::App {
         self.persist();
     }
 
+    pub fn set_timer_light(self: Pin<&mut Self>, group: i32, row: i32, light: &QString) {
+        let light = light.to_string();
+        self.timer_action(group, row, |s, g, t, _| s.set_timer_light(g, t, &light));
+    }
+
+    pub fn set_template_light(mut self: Pin<&mut Self>, group: i32, light: &QString) {
+        let light = light.to_string();
+        if !crate::model::valid_ring_light(&light, true) {
+            return;
+        }
+        {
+            let mut rust = self.as_mut().rust_mut();
+            let Some(g) = rust.state.groups.get_mut(idx(group)) else {
+                return;
+            };
+            g.template.light = light;
+        }
+        self.as_mut().refresh(false);
+        self.persist();
+    }
+
     pub fn set_timer_color(self: Pin<&mut Self>, group: i32, row: i32, color: &QString) {
         let color = color.to_string();
         self.timer_action(group, row, |s, g, t, _| s.set_timer_color(g, t, &color));
@@ -1135,6 +1168,7 @@ impl qobject::App {
                 "keep_above_mini" => s.keep_above_mini = truthy,
                 "smooth_ring" => s.smooth_ring = truthy,
                 "ring_weight" if crate::model::valid_ring_weight(&value) => s.ring_weight = value,
+                "ring_light" if crate::model::valid_ring_light(&value, false) => s.ring_light = value,
                 "ring_ends" if crate::model::valid_ring_ends(&value) => s.ring_ends = value,
                 "animated_ring_ends" if crate::model::valid_ring_ends(&value) => s.animated_ring_ends = value,
                 "sound" => s.sound = truthy,
@@ -1207,6 +1241,7 @@ impl qobject::App {
                 "progress": t.progress,
                 "card": t.card,
                 "digits": t.digits,
+                "light": t.light,
                 "color": t.color,
                 "routine": t.routine(),
                 "endsAt": ends_at_or_none(t.ends_at),

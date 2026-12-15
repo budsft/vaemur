@@ -15,6 +15,7 @@ steps="wait 500;add;add;toggle 0"
 for s in electric plasma flame neon aurora stardust heartbeat wave hourglass moon candle potion sunset segments disc breath; do
   steps="$steps;prog 0 $s;prog 1 $s;wait 150"
 done
+for l in soft bright inherit; do steps="$steps;light 0 $l;prog 0 classic;wait 150;prog 0 moon;wait 150;view focus;wait 300;view mini;wait 300;view regular"; done
 for l in glass silk tide nightsky synthwave blueprint topo bokeh; do steps="$steps;card 0 $l;wait 150"; done
 for d in flip fade drop drum decode none random roll; do steps="$steps;set digits $d;wait 1100"; done
 steps="$steps;digits 0 flip;digits 1 random;wait 1100;view compact;wait 1100;view mini;wait 1100;view regular;digits 0 inherit;digits 1 inherit"

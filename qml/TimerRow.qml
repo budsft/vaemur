@@ -81,6 +81,13 @@ TimerItem {
             }
         }
 
+        RingLight {
+            anchors.fill: parent
+            dial: dial
+            level: row.shownLight
+            radius: bg.radius
+        }
+
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: menuComponent.createObject(Ui.dragLayer || row, { timer: row }).popup()
@@ -91,6 +98,7 @@ TimerItem {
 
         Dial {
             id: dial
+            lit: row.shownLight !== "off"
             x: 10 * row.s
             anchors.verticalCenter: parent.verticalCenter
             width: 42 * row.s

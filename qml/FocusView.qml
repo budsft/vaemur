@@ -66,6 +66,7 @@ Item {
                     digitStyle: slot.model.digitStyle
                     colorChoice: slot.model.colorChoice
                     endsAt: slot.model.endsAt
+                    ringLight: slot.model.ringLight
                     total: view.count
                 }
             }
@@ -102,8 +103,16 @@ Item {
             }
         }
 
+        RingLight {
+            anchors.fill: parent
+            dial: dial
+            level: ft.shownLight
+            inOpen: true
+        }
+
         Dial {
             id: dial
+            lit: ft.shownLight !== "off"
             width: Math.max(80, Math.min(ft.width - 64, ft.height - title.height - controls.height - 60))
             height: width
             anchors.horizontalCenter: parent.horizontalCenter

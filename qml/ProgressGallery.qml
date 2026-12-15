@@ -64,8 +64,15 @@ Flow {
                 onTriggered: tile.shuffle++
             }
 
+            RingLight {
+                anchors.fill: parent
+                dial: dial
+                level: Ui.settings.ring_light
+                radius: tile.radius
+            }
             Dial {
                 id: dial
+                lit: Ui.settings.ring_light !== "off"
                 y: 16
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 58

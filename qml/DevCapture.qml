@@ -5,7 +5,7 @@ import io.github.budsft.vaemur
 //   VAEMUR_CAPTURE="/out/dir|wait 500;add;toggle 0;frames start 12 100;quit"
 // Commands: wait ms · shot name · frames name count intervalMs · log text ·
 // size · resize w h · add · custom ms · toggle row · reset row · plus row ms ·
-// edit row · routine row presetIndex · endsat row minute · prog row style · card row look ·
+// edit row · routine row presetIndex · endsat row minute · light row level · prog row style · card row look ·
 // digits row style ·
 // color row value (#rrggbb, none, inherit) ·
 // accent value · parts ring button card (0 or 1 each; the group's color) ·
@@ -48,6 +48,7 @@ QtObject {
             break
         }
         case "endsat": App.setTimerEndsAt(App.currentGroup, +p[1], +p[2]); break
+        case "light": App.setTimerLight(App.currentGroup, +p[1], p[2]); break
         case "prog": App.setTimerProgress(App.currentGroup, +p[1], p[2]); break
         case "card": App.setTimerCard(App.currentGroup, +p[1], p[2]); break
         case "digits": App.setTimerDigits(App.currentGroup, +p[1], p[2]); break

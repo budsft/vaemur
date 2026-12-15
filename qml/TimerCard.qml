@@ -89,6 +89,13 @@ TimerItem {
             }
         }
 
+        RingLight {
+            anchors.fill: parent
+            dial: dial
+            level: card.shownLight
+            radius: bg.radius
+        }
+
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: card.openMenu()
@@ -128,6 +135,7 @@ TimerItem {
 
         Dial {
             id: dial
+            lit: card.shownLight !== "off"
             readonly property real room: Math.min(bg.width - 28 * card.s, bg.height - header.height - controls.height - 40 * card.s)
             width: Math.max(40, room)
             height: width
