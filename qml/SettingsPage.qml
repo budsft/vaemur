@@ -401,6 +401,21 @@ Item {
             DurationList { width: parent.width }
             Item { width: 1; height: 10 }
             Kirigami.Heading { level: 4; text: "Routines"; opacity: 0.85 }
+            Row {
+                spacing: Kirigami.Units.smallSpacing * 2
+                QQC2.Label { text: "Pause between steps:"; anchors.verticalCenter: parent.verticalCenter }
+                StepPauseBox {
+                    pauseMs: page.s.step_pause_ms
+                    onPicked: ms => Ui.setSetting("step_pause_ms", ms)
+                }
+            }
+            QQC2.Label {
+                width: parent.width
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                text: "The ring refills in it, then the next step starts counting. A routine can have a pause of its own."
+            }
             RoutineList { width: parent.width }
         }
     }

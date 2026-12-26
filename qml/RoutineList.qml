@@ -190,9 +190,8 @@ Column {
                                 enabled: { editor.revision; return editor.value().steps.length > 0 }
                                 onClicked: {
                                     const v = editor.value()
-                                    list.put(slot.index, { name: nameField.text.trim() || "My routine",
-                                                           hint: hintField.text.trim(),
-                                                           steps: v.steps, rounds: v.rounds, cue: v.cue })
+                                    list.put(slot.index, Object.assign({ name: nameField.text.trim() || "My routine",
+                                                                         hint: hintField.text.trim() }, v))
                                 }
                             }
                         }

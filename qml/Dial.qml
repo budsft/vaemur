@@ -79,8 +79,11 @@ Item {
         const left = endMs - Date.now()
         if (left <= 0)
             return false
-        let d = left % 1000
-        if (d < 60)
+        // Yet to count (held for its start animation, or in the pause before
+        // a routine's step): stay full until it does, then glide on.
+        const held = left - spanMs
+        let d = held > 0 ? held : left % 1000
+        if (held <= 0 && d < 60)
             d += 1000
         d = Math.min(d, left)
         ease.stop()
@@ -101,11 +104,14 @@ Item {
     // a step's first second, as its clock reads the whole step. The glide
     // then drains that second's arc by the next tick, where ring and clock
     // agree again. Gliding straight up instead took a whole second and
-    // never showed the arc full.
+    // never showed the arc full. A pause before the step gives the sweep
+    // more time, and leaves the ring full for a moment before it drains.
     property bool refilling: false
     readonly property int refillMs: 300
+    readonly property int slowRefillMs: 1200
     function refill() {
         let to = target
+        const held = spanMs > 0 && endMs > 0 ? endMs - Date.now() - spanMs : 0
         if (glides) {
             const shown = Util.secondsLeft(endMs - Date.now()) * 1000
             to = Math.max(0, Math.min(1, shown / spanMs))
@@ -114,7 +120,7 @@ Item {
         refilling = true
         ease.from = shownFraction
         ease.to = to
-        ease.duration = refillMs
+        ease.duration = Math.max(refillMs, Math.min(slowRefillMs, held * 0.7))
         ease.easing.type = Easing.OutCubic
         ease.start()
     }
@@ -138,7 +144,9 @@ Item {
         const slack = Math.max(0.02, spanMs > 0 ? Math.min(0.5, 300 / spanMs) : 0)
         const jumpPx = (target - shownFraction) * steps * 2
         if (settled && running && Ui.motion > 0 && jumpPx >= 6 && target - shownFraction > slack) {
-            refill()
+            // Once the end and the length have both changed.
+            refilling = true
+            Qt.callLater(refill)
             return
         }
         // Mid-sweep, the sweep's end hands over to the glide or the target.
@@ -176,7 +184,7 @@ Item {
         id: ease
         target: dial
         property: "shownFraction"
-        onFinished: dial.refilled()
+        onFinished: dial.refilling ? dial.refilled() : dial.glide()
     }
 
     // A timer that just ran out lands first: the time reads 0:00 while the

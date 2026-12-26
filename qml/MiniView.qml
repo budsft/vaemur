@@ -20,7 +20,7 @@ Item {
     readonly property string startKey: has ? f.id + ":" + f.startSerial : ""
 
     onStartKeyChanged: {
-        if (running && Date.now() - (f.endMs - (f.endsAt >= 0 ? f.spanMs : f.durationMs)) < 1000) {
+        if (running && f.step === 0 && f.round === 0 && Date.now() - (f.endMs - f.spanMs) < 1000) {
             const ms = dial.startAnimation.play(f.animKind)
             if (ms > 0)
                 App.holdStartId(f.id, ms)

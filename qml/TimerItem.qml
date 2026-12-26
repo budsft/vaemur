@@ -53,7 +53,8 @@ Item {
     readonly property bool running: timerState === 1
     readonly property bool paused: timerState === 2
     readonly property bool finished: timerState === 3
-    // Held for its start animation, a run has more than its span left.
+    // Held for its start animation, or in the pause before a routine's step,
+    // a run has more than its span left.
     readonly property double leftMs: running ? Math.max(0, Math.min(spanMs > 0 ? spanMs : Infinity, endMs - Clock.now))
                                              : (finished ? 0 : remainingMs)
     readonly property real fraction: idle ? 1 : (spanMs > 0 ? Math.min(1, leftMs / spanMs) : 0)
@@ -135,9 +136,13 @@ Item {
         }
         return k === "other" ? "free" : k
     }
+    /// In the pause before a step, when that is long enough to say so.
+    readonly property bool stepWaits: isRoutine && running && (stepIndex > 0 || round > 0)
+        && Util.stepPause(routine) >= 2000 && endMs - Clock.now > spanMs + 60
     /// The step's name, worth showing big while a routine runs.
     readonly property bool subtitleStrong: isRoutine && (running || paused)
     readonly property string subtitle: finished ? "Done"
+        : stepWaits ? "Next: " + stepLabel
         : isRoutine && running ? stepLabel + " · " + routineCounter
         : isRoutine && paused ? "Paused · " + stepLabel
         : isRoutine ? routine.steps.length + (routine.steps.length === 1 ? " step" : " steps")
@@ -185,8 +190,8 @@ Item {
     onStartSerialChanged: Qt.callLater(playStart)
     Component.onCompleted: {
         // A timer created already running (template auto-start, "Add &
-        // start") gets its animation too.
-        if (running && Date.now() - (endMs - (endsAtTime ? spanMs : durationMs)) < 800)
+        // start") gets its animation too, but not a routine further on.
+        if (running && stepIndex === 0 && round === 0 && Date.now() - (endMs - spanMs) < 800)
             Qt.callLater(playStart)
     }
 }

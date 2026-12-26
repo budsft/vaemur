@@ -215,6 +215,7 @@ mod tests {
             steps,
             rounds: 2,
             cue: true,
+            pause_ms: None,
         };
         s.groups[0].timers[a].routine = Some(routine);
         assert!(tray_lines(&s).ends_with("Bread\t9000\tInhale"), "{}", tray_lines(&s));

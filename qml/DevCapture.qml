@@ -45,7 +45,7 @@ QtObject {
         case "tab": Ui.editorTab = +p[1]; delay = 300; break
         case "routine": {
             const pr = Ui.settings.routines[+p[2]]
-            App.setTimerRoutine(App.currentGroup, +p[1], JSON.stringify({ steps: pr.steps, rounds: pr.rounds, cue: pr.cue }))
+            App.setTimerRoutine(App.currentGroup, +p[1], JSON.stringify(pr))
             break
         }
         case "endsat": App.setTimerEndsAt(App.currentGroup, +p[1], +p[2]); break
