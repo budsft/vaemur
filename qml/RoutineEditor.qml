@@ -10,8 +10,8 @@ import io.github.budsft.vaemur
 ColumnLayout {
     id: re
 
-    /// The routine to start from ({steps:[{label,duration_ms}], rounds, cue})
-    /// or null.
+    /// The routine to start from ({steps:[{label,duration_ms}], rounds, cue,
+    /// pause_ms}) or null.
     property var initial: null
     /// Offer the saved routines as presets, and saving to them.
     property bool presets: true
@@ -23,12 +23,15 @@ ColumnLayout {
 
     property int rounds: 1
     property bool cue: true
+    /// The pause between steps (ms), or -1 for the one in Settings.
+    property int pauseMs: -1
     /// Bumped on every change, for things that watch the routine.
     property int revision: 0
 
     ListModel { id: steps; onDataChanged: re.revision++; onCountChanged: re.revision++; onRowsMoved: re.revision++ }
     onRoundsChanged: revision++
     onCueChanged: revision++
+    onPauseMsChanged: revision++
 
     function load(r) {
         steps.clear()
@@ -38,12 +41,14 @@ ColumnLayout {
             steps.append({ label: s.label || "", ms: s.duration_ms })
         re.rounds = r.rounds === undefined ? 1 : r.rounds
         re.cue = r.cue === undefined ? true : r.cue
+        re.pauseMs = r.pause_ms ?? -1
     }
     function loadPreset(p) {
         load(p)
         re.presetPicked(p.name)
     }
-    /// The routine as an object ({steps, rounds, cue}); no steps when empty.
+    /// The routine as an object ({steps, rounds, cue, pause_ms}); no steps
+    /// when empty, no pause_ms for the one in Settings.
     function value() {
         const list = []
         for (let i = 0; i < steps.count; i++) {
@@ -51,7 +56,10 @@ ColumnLayout {
             if (s.ms > 0)
                 list.push({ label: s.label, duration_ms: s.ms })
         }
-        return { steps: list, rounds: re.rounds, cue: re.cue }
+        const v = { steps: list, rounds: re.rounds, cue: re.cue }
+        if (re.pauseMs >= 0)
+            v.pause_ms = re.pauseMs
+        return v
     }
     /// The routine as JSON for App.setTimerRoutine ("" when it has no steps).
     function json() {
@@ -67,8 +75,7 @@ ColumnLayout {
         const name = re.saveName.trim() || "My routine"
         const list = Ui.settings.routines.slice()
         const at = list.findIndex(r => r.name === name)
-        const entry = { name: name, hint: at >= 0 ? (list[at].hint || "") : "",
-                        steps: v.steps, rounds: v.rounds, cue: v.cue }
+        const entry = Object.assign({ name: name, hint: at >= 0 ? (list[at].hint || "") : "" }, v)
         if (at >= 0)
             list[at] = entry
         else
@@ -83,6 +90,9 @@ ColumnLayout {
             sum += steps.get(i).ms
         return sum * Math.max(1, re.rounds)
     }
+    /// What the pauses add to that: one between every two steps.
+    readonly property double totalPauses: (re.pauseMs >= 0 ? re.pauseMs : Ui.settings.step_pause_ms)
+        * (re.rounds === 0 ? steps.count : Math.max(0, steps.count * re.rounds - 1))
 
     Component.onCompleted: {
         load(initial)
@@ -240,6 +250,7 @@ ColumnLayout {
         QQC2.Label {
             opacity: 0.65
             text: steps.count + (steps.count === 1 ? " step" : " steps") + " · total " + Util.formatShort(re.total)
+                  + (re.totalPauses >= 500 ? " + " + Util.formatShort(re.totalPauses) + " pauses" : "")
                   + (re.rounds === 0 ? " a round" : "")
         }
     }
@@ -263,6 +274,17 @@ ColumnLayout {
             font.pointSize: Kirigami.Theme.smallFont.pointSize
             text: "∞ keeps going until you stop it"
         }
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+        QQC2.Label { text: "Pause between steps:" }
+        StepPauseBox {
+            allowInherit: true
+            pauseMs: re.pauseMs
+            onPicked: ms => re.pauseMs = ms
+        }
+        Item { Layout.fillWidth: true }
     }
     QQC2.Switch {
         text: "Soft cue at each step (the chime, once)"

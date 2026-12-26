@@ -1207,6 +1207,10 @@ impl qobject::App {
                         return;
                     }
                 },
+                "step_pause_ms" => match value.parse::<u32>() {
+                    Ok(ms) => s.step_pause_ms = ms.min(crate::model::MAX_STEP_PAUSE_MS),
+                    Err(_) => return,
+                },
                 "durations" => match serde_json::from_str(&value) {
                     Ok(list) => s.durations = crate::model::normalize_durations(list),
                     Err(e) => {

@@ -112,6 +112,12 @@ QtObject {
              : n + " · " + formatShort(one)
     }
 
+    /// The pause before each of a routine's next steps (ms): its own, or
+    /// the one in Settings.
+    function stepPause(r) {
+        return r && r.pause_ms !== undefined && r.pause_ms !== null ? r.pause_ms : Ui.settings.step_pause_ms
+    }
+
     /// "90", "1:30", "1m30s", "25m", "1h 5m", "0:00:45" -> ms; -1 if unreadable.
     /// A bare number is seconds.
     function parseDuration(text) {
