@@ -1,3 +1,16 @@
+vaemur (0.3.1) unstable; urgency=medium
+
+  * Routines pause between steps, for 1 second unless you choose otherwise:
+    the ring refills and rests for a moment before the next step counts.
+    Set it from none to 10 seconds in Settings > Presets, or for a single
+    routine in its editor.
+  * Changing the pause or the cue of a running routine no longer starts it
+    over.
+  * Switching views no longer replays the start animation in the middle of
+    a routine.
+
+ -- budsft <budsft@users.noreply.github.com>  Sat, 26 Dec 2026 05:15:45 -0700
+
 vaemur (0.3.0) unstable; urgency=medium
 
   * Ends at: a timer that counts down to a time of day, once or every day,

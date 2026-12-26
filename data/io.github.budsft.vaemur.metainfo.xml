@@ -69,6 +69,17 @@
     <binary>vaemur</binary>
   </provides>
   <releases>
+    <release version="0.3.1" date="2026-12-26">
+      <description>
+        <p>Routines that take a breath between steps:</p>
+        <ul>
+          <li>A short pause between a routine's steps, 1 second unless you choose otherwise: the ring refills and rests before the next step counts</li>
+          <li>Set it from none to 10 seconds in Settings, Presets, or for a single routine in its editor</li>
+          <li>Changing the pause or the cue of a running routine no longer starts it over</li>
+          <li>Switching views no longer replays the start animation in the middle of a routine</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-15">
       <description>
         <p>Timers for a time of day, neon light and new card looks:</p>
