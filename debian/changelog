@@ -1,3 +1,18 @@
+vaemur (0.3.2) unstable; urgency=medium
+
+  * Every step of a routine can have a sound of its own: the timer's chime,
+    any other chime, silence, a breath to follow, or a word such as
+    "Inhale", "Hold" or "Exhale" in a warm voice or a whisper. Press the
+    sound in a step's row to choose it, or "Set all" to match every step by
+    its name.
+  * A first step with a sound of its own plays it as the routine starts.
+  * The breathing routines Vaemur comes with are spoken on new installs.
+  * The close button is a patch of light that warms up as you near the
+    corner. Choose one of five colors, and whether it shows an x, in
+    Settings > General.
+
+ -- budsft <budsft@users.noreply.github.com>  Sat, 26 Dec 2026 22:01:03 -0700
+
 vaemur (0.3.1) unstable; urgency=medium
 
   * Routines pause between steps, for 1 second unless you choose otherwise:
