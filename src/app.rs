@@ -124,7 +124,8 @@ pub mod qobject {
             daily: bool,
         );
 
-        /// A routine moved on to its next step: play a cue (when `cue`).
+        /// A routine moved on to its next step, or began with one that has a
+        /// sound of its own: play `chime` as a cue (when `cue`).
         #[qsignal]
         fn routine_step(self: Pin<&mut App>, timer_id: i32, label: QString, step: QString, cue: bool, chime: QString);
 
@@ -157,8 +158,8 @@ pub mod qobject {
         /// Sets the template's progress style: a style, "random" or "inherit".
         #[qinvokable]
         fn set_template_progress(self: Pin<&mut App>, group: i32, style: &QString);
-        /// Makes a timer a routine, from JSON ({"steps":[{"label","duration_ms"}],
-        /// "rounds","cue"}); an empty string makes it a plain timer again.
+        /// Makes a timer a routine, from JSON ({"steps":[{"label","duration_ms",
+        /// "sound"}],"rounds","cue"}); an empty string makes it a plain timer again.
         #[qinvokable]
         fn set_timer_routine(self: Pin<&mut App>, group: i32, row: i32, json: &QString);
         /// The same for a group's template.
@@ -938,6 +939,7 @@ impl qobject::App {
         }
         self.as_mut().refresh(false);
         self.persist();
+        self.announce_openings();
         added.map(|v| v as i32).unwrap_or(-1)
     }
 
@@ -1076,7 +1078,8 @@ impl qobject::App {
         let (g, t) = (idx(group), idx(row));
         let now = now_ms();
         if f(&mut self.as_mut().rust_mut().state, g, t, now) {
-            self.after_timer_change(g, t);
+            self.as_mut().after_timer_change(g, t);
+            self.announce_openings();
         }
     }
 
@@ -1140,6 +1143,7 @@ impl qobject::App {
         }
         self.as_mut().refresh(false);
         self.persist();
+        self.announce_openings();
     }
 
     pub fn dismiss_id(self: Pin<&mut Self>, timer_id: i32) {
@@ -1188,6 +1192,8 @@ impl qobject::App {
                 },
                 "show_in_taskbar" => s.show_in_taskbar = truthy,
                 "keep_above_mini" => s.keep_above_mini = truthy,
+                "close_glow" if crate::model::valid_close_glow(&value) => s.close_glow = value,
+                "close_mark" => s.close_mark = truthy,
                 "smooth_ring" => s.smooth_ring = truthy,
                 "ring_weight" if crate::model::valid_ring_weight(&value) => s.ring_weight = value,
                 "ring_light" if crate::model::valid_ring_light(&value, false) => s.ring_light = value,
@@ -1295,6 +1301,13 @@ impl qobject::App {
         self.as_mut().refresh(false);
         self.persist();
         for f in finished {
+            self.as_mut().announce(f);
+        }
+    }
+
+    /// Announces the first steps of routines that just started.
+    fn announce_openings(mut self: Pin<&mut Self>) {
+        for f in std::mem::take(&mut self.as_mut().rust_mut().state.openings) {
             self.as_mut().announce(f);
         }
     }

@@ -210,6 +210,7 @@ mod tests {
         let steps = vec![crate::model::Step {
             label: "Inhale".into(),
             duration_ms: 4_000,
+            sound: "inherit".into(),
         }];
         let routine = crate::model::Routine {
             steps,

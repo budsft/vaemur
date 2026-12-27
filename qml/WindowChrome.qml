@@ -2,9 +2,10 @@ import QtQuick
 import QtQuick.Window
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import io.github.budsft.vaemur
 
-// The hidden chrome of the frameless window: a close button that appears
-// near the top-right corner, a drag pill that appears along the top edge,
+// The hidden chrome of the frameless window: a close button that lights up
+// the top-right corner as the pointer comes near, a drag pill that appears along the top edge,
 // and invisible resize edges.
 Item {
     id: chrome
@@ -44,42 +45,80 @@ Item {
     }
 
     // -- close button --------------------------------------------------------
-    Rectangle {
-        id: closeButton
-        width: 22
-        height: 22
-        radius: 11
-        x: chrome.mini ? chrome.width - 46 : chrome.width - 30
-        y: chrome.mini ? 4 : 6
-        opacity: chrome.nearClose || closeArea.containsMouse ? 1 : 0
-        visible: opacity > 0
-        color: closeArea.containsMouse ? "#e5484d" : Qt.alpha(Kirigami.Theme.textColor, 0.1)
-        Behavior on opacity { NumberAnimation { duration: 160 } }
-        Behavior on color { ColorAnimation { duration: 120 } }
+    // A patch of light, with an × in it if Settings says so: it warms up as
+    // the pointer comes closer and lights up the corner when it is there.
+    CloseGlow {
+        id: closeGlow
 
-        Kirigami.Icon {
-            anchors.centerIn: parent
-            width: 14
-            height: 14
-            source: "window-close-symbolic"
-            isMask: true
-            color: closeArea.containsMouse ? "white" : Kirigami.Theme.textColor
+        readonly property bool lit: closeArea.containsMouse
+        // 0 at the edge of the zone, 1 at the button.
+        readonly property real closeness: chrome.nearClose
+            ? Math.max(0, 1 - Math.hypot(chrome.pos.x - closeArea.x - closeArea.width / 2,
+                                         chrome.pos.y - closeArea.y - closeArea.height / 2) / 90) : 0
+        // The Mini pill is small, and so is its light.
+        readonly property real zoom: chrome.mini ? 0.62 : 1
+
+        tone: Ui.settings.close_glow
+        mark: Ui.settings.close_mark ? 1 : 0
+        // Without the ×, the light alone has to show where the button is.
+        heat: lit ? 1 : (mark > 0 ? 0.3 : 0.5) * closeness
+        flare: closeArea.pressed ? 1 : 0
+        corner: chrome.radius / zoom
+        foot: chrome.height / zoom
+        area: Qt.size(width / zoom, height / zoom)
+        source: Qt.point((width - chrome.width + closeArea.x + closeArea.width / 2) / zoom,
+                         (closeArea.y + closeArea.height / 2) / zoom)
+
+        anchors.right: parent.right
+        anchors.top: parent.top
+        width: 210 * zoom
+        height: 170 * zoom
+        opacity: chrome.nearClose || lit ? 1 : 0
+        visible: opacity > 0.01
+
+        // Lights up quickly, cools down slowly. The durations go by targetValue:
+        // one bound to `lit` would only change after the animation has started.
+        Behavior on opacity {
+            id: fading
+            NumberAnimation { duration: fading.targetValue > 0 ? 160 : 520; easing.type: Easing.OutQuad }
         }
-
-        MouseArea {
-            id: closeArea
-            anchors.fill: parent
-            anchors.margins: -4
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: chrome.closeRequested()
+        Behavior on heat {
+            id: heating
+            NumberAnimation { duration: heating.targetValue === 1 ? 280 : 620; easing.type: Easing.OutCubic }
         }
+        Behavior on flare { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
 
-        QQC2.ToolTip.visible: closeArea.containsMouse
+        // The light stirs when lit and then comes to rest, rather than
+        // looping: a running animation keeps the window redrawing.
+        onLitChanged: if (lit && Ui.motion > 0) {
+            stir.to = drift + 1.5
+            stir.restart()
+        }
+        NumberAnimation {
+            id: stir
+            target: closeGlow
+            property: "drift"
+            duration: 5000
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    MouseArea {
+        id: closeArea
+        width: 30
+        height: 30
+        x: chrome.mini ? chrome.width - 50 : chrome.width - 34
+        y: chrome.mini ? 0 : 2
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: chrome.closeRequested()
+
+        QQC2.ToolTip.visible: containsMouse
         QQC2.ToolTip.delay: 900
         QQC2.ToolTip.text: "Close (timers keep running)"
         Accessible.role: Accessible.Button
         Accessible.name: "Close"
+        Accessible.onPressAction: chrome.closeRequested()
     }
 
     // -- resize edges --------------------------------------------------------

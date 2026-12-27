@@ -251,6 +251,18 @@ QtObject {
         return Qt.hsla((c.hslHue + turn + 1) % 1, c.hslSaturation, Math.min(0.75, c.hslLightness + 0.06), c.a)
     }
 
+    /// The close button's light: from its outermost trace to its brightest
+    /// part, then the hot edge around the × and the × itself. Keep in step
+    /// with CLOSE_GLOWS in src/model.rs.
+    readonly property var closeGlows: [
+        { key: "amber", name: "Amber", rim: "#8c339e", ember: "#ed5c14", body: "#ff9e21", core: "#ffc75c", wire: "#a83305", strokes: "#fff7e6" },
+        { key: "red", name: "Red", rim: "#6d28a0", ember: "#c4122f", body: "#f5363d", core: "#ff8f78", wire: "#7d0416", strokes: "#fff1ec" },
+        { key: "plum", name: "Plum", rim: "#4c1d95", ember: "#74206f", body: "#a8389e", core: "#d873cb", wire: "#450a47", strokes: "#fdf0fd" },
+        { key: "ocean", name: "Ocean", rim: "#4a2fa8", ember: "#1560c8", body: "#2f9df5", core: "#8ad4ff", wire: "#07336e", strokes: "#eef8ff" },
+        { key: "jade", name: "Jade", rim: "#1f5f9c", ember: "#0b8a68", body: "#2ccb8c", core: "#9ff2c6", wire: "#04452f", strokes: "#effff6" }
+    ]
+    function closeGlow(key) { return closeGlows.find(g => g.key === key) || closeGlows[0] }
+
     // Keep in step with CHIMES in src/model.rs.
     readonly property var chimes: [
         { key: "classic", name: "Classic", category: "Bells" },
@@ -276,6 +288,59 @@ QtObject {
         if (key === "inherit") return "Default"
         for (const c of chimes) if (c.key === key) return c.name
         return key
+    }
+
+    // What a routine's step can sound like besides the chimes: a breath to
+    // follow, or a word in one of the voices. Keep in step with
+    // BREATH_SOUNDS, VOICES and SPOKEN_WORDS in src/model.rs. `says` finds
+    // the word for a step's name; the first match counts.
+    readonly property var breathSounds: [
+        { key: "breath-in", name: "Breath in", category: "Breath" },
+        { key: "breath-out", name: "Breath out", category: "Breath" },
+        { key: "breath-hold", name: "Stillness", category: "Breath" }
+    ]
+    readonly property var voices: [{ key: "voice", name: "Voice" }, { key: "whisper", name: "Whisper" }]
+    readonly property var spokenWords: [
+        { key: "inhale", name: "Inhale", says: /\binhale/i },
+        { key: "exhale", name: "Exhale", says: /\bexhale/i },
+        { key: "hold", name: "Hold", says: /\bhold/i },
+        { key: "breathein", name: "Breathe in", says: /\bin\b/i },
+        { key: "breatheout", name: "Breathe out", says: /\bout\b/i },
+        { key: "relax", name: "Relax", says: /\brelax/i },
+        { key: "rest", name: "Rest", says: /\brest\b/i },
+        { key: "stretch", name: "Stretch", says: /\bstretch/i },
+        { key: "switch", name: "Switch sides", says: /\bswitch|\bother side/i },
+        { key: "go", name: "Go", says: /\b(go|work)\b/i },
+        { key: "focus", name: "Focus", says: /\bfocus/i },
+        { key: "break", name: "Take a break", says: /\bbreak\b/i }
+    ]
+    /// Everything a step can sound like, by category.
+    readonly property var stepSounds: [
+        { key: "inherit", name: "The timer's chime", category: "" },
+        { key: "none", name: "Silent", category: "" },
+        { key: "random", name: "Random chime", category: "" }
+    ].concat(breathSounds, ...voices.map(v => spokenWords.map(
+        w => ({ key: v.key + "-" + w.key, name: w.name, category: v.name }))), chimes)
+
+    /// "Inhale (Voice)", "Singing bowl", "Silent"...
+    function stepSoundName(key) {
+        const s = stepSounds.find(s => s.key === key) || stepSounds[0]
+        return voices.some(v => v.name === s.category) ? s.name + " (" + s.category + ")" : s.name
+    }
+    /// The same, short enough for a step's row.
+    function stepSoundShort(key) {
+        const s = stepSounds.find(s => s.key === key)
+        return !s || key === "inherit" ? "Chime" : key === "random" ? "Random" : s.name
+    }
+    /// The sound in `family` that goes with a step's name, or "inherit" when
+    /// it has none: a voice's words ("voice", "whisper"), or "breath".
+    function soundForStep(label, family) {
+        const word = spokenWords.find(w => w.says.test(label))
+        if (!word)
+            return "inherit"
+        if (family !== "breath")
+            return family + "-" + word.key
+        return { inhale: "breath-in", breathein: "breath-in", exhale: "breath-out", breatheout: "breath-out", hold: "breath-hold" }[word.key] || "inherit"
     }
 
     /// A concrete chime for a choice ("random" picks one).

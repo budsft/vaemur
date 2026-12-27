@@ -17,8 +17,9 @@ def timer(label, ms, state, progress="inherit", card="inherit", **kw):
     t = {"id": nid[0], "label": label, "duration_ms": ms, "animation": "inherit", "repeat": False,
          "sound": True, "chime": "inherit", "progress": progress, "card": card}
     t.update(state); t.update(kw); return t
-S = lambda l, s: {"label": l, "duration_ms": s * 1000}
-box = {"steps": [S("Inhale", 4), S("Hold", 4), S("Exhale", 4), S("Hold", 4)], "rounds": 6, "cue": True}
+S = lambda l, s, sound="inherit": {"label": l, "duration_ms": s * 1000, "sound": sound}
+box = {"steps": [S("Inhale", 4, "voice-inhale"), S("Hold", 4, "voice-hold"),
+                 S("Exhale", 4, "voice-exhale"), S("Hold", 4, "breath-hold")], "rounds": 6, "cue": True}
 pomo = {"steps": [S("Focus", 1500), S("Short break", 300), S("Focus", 1500), S("Short break", 300),
                   S("Focus", 1500), S("Short break", 300), S("Focus", 1500), S("Long break", 900)], "rounds": 1, "cue": True}
 stretch = {"steps": [S("Stretch", 30), S("Rest", 10)], "rounds": 8, "cue": True}

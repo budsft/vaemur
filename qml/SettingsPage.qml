@@ -269,6 +269,18 @@ Item {
             }
 
             Kirigami.Separator { Kirigami.FormData.isSection: true; Kirigami.FormData.label: "Window" }
+            GlowPicker {
+                Kirigami.FormData.label: "Close button:"
+                Layout.preferredWidth: 340
+                value: page.s.close_glow
+                mark: page.s.close_mark
+                onPicked: key => Ui.setSetting("close_glow", key)
+            }
+            QQC2.Switch {
+                text: "Show an × in its light"
+                checked: page.s.close_mark
+                onToggled: Ui.setSetting("close_mark", checked)
+            }
             QQC2.Switch {
                 Kirigami.FormData.label: "Taskbar:"
                 text: "Show in the taskbar"

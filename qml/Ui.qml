@@ -80,6 +80,8 @@ QtObject {
     signal confirmDeleteGroup(int index)
     signal switchView(string view)
     signal closeSheet()
+    /// Opens the sound list of a step in the routine editor (DevCapture).
+    signal pickStepSound(int step)
 
     /// The Settings section last shown (for this session).
     property int settingsSection: 0
