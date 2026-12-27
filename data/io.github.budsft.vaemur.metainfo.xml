@@ -69,6 +69,17 @@
     <binary>vaemur</binary>
   </provides>
   <releases>
+    <release version="0.3.2" date="2026-12-26">
+      <description>
+        <p>Routines you can follow with your eyes closed:</p>
+        <ul>
+          <li>Every step of a routine can have a sound of its own: any chime, silence, a breath to follow, or a word such as "Inhale", "Hold" or "Exhale" in a warm voice or a whisper</li>
+          <li>"Set all" in the routine editor gives every step the sound that goes with its name</li>
+          <li>The breathing routines Vaemur comes with are spoken on new installs</li>
+          <li>The close button is a patch of light in the corner, in five colors, with an × in it if you like</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.1" date="2026-12-26">
       <description>
         <p>Routines that take a breath between steps:</p>
