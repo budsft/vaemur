@@ -5,13 +5,13 @@ import io.github.budsft.vaemur
 //   VAEMUR_CAPTURE="/out/dir|wait 500;add;toggle 0;frames start 12 100;quit"
 // Commands: wait ms · shot name · frames name count intervalMs · log text ·
 // size · resize w h · add · custom ms · toggle row · reset row · plus row ms ·
-// edit row · routine row presetIndex · endsat row minute · light row level · prog row style · card row look ·
+// edit row · routine row presetIndex · stepsound row step sound · endsat row minute · light row level · prog row style · card row look ·
 // digits row style ·
 // color row value (#rrggbb, none, inherit) ·
 // accent value · parts ring button card (0 or 1 each; the group's color) ·
 // ownparts row [ring button card] (a timer's own; without them, its group's) ·
 // group index · view name · focus row · set key value · open settings|timer|
-// template|group · section n · tab n · close · click x y [right] · press x y ·
+// template|group · section n · tab n · sounds step (in the open editor) · close · click x y [right] · press x y ·
 // move x y · release x y · wheel x y dy · hide · quit (x, y in window
 // coordinates)
 QtObject {
@@ -42,10 +42,17 @@ QtObject {
         }
         case "plus": App.addTime(App.currentGroup, +p[1], +p[2]); break
         case "edit": Ui.editTimer(+p[1]); delay = 500; break
+        case "sounds": Ui.pickStepSound(+p[1]); delay = 400; break
         case "tab": Ui.editorTab = +p[1]; delay = 300; break
         case "routine": {
             const pr = Ui.settings.routines[+p[2]]
             App.setTimerRoutine(App.currentGroup, +p[1], JSON.stringify(pr))
+            break
+        }
+        case "stepsound": {
+            const r = JSON.parse(App.timerJson(App.currentGroup, +p[1])).routine
+            r.steps[+p[2]].sound = p[3]
+            App.setTimerRoutine(App.currentGroup, +p[1], JSON.stringify(r))
             break
         }
         case "endsat": App.setTimerEndsAt(App.currentGroup, +p[1], +p[2]); break

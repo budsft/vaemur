@@ -45,6 +45,40 @@ pub fn valid_chime(choice: &str, allow_inherit: bool) -> bool {
     choice == "random" || (allow_inherit && choice == "inherit") || CHIMES.contains(&choice)
 }
 
+/// Sounds made for a routine's steps, on top of the chimes. They play once
+/// as a step begins and would make poor alarms, so only steps offer them.
+/// A breath to follow, or stillness ...
+pub const BREATH_SOUNDS: [&str; 3] = ["breath-in", "breath-out", "breath-hold"];
+
+/// ... or a word said by one of the voices: assets/sounds/<voice>-<word>.ogg,
+/// made by scripts/make-voice.py.
+pub const VOICES: [&str; 2] = ["voice", "whisper"];
+pub const SPOKEN_WORDS: [&str; 12] = [
+    "inhale",
+    "exhale",
+    "hold",
+    "breathein",
+    "breatheout",
+    "relax",
+    "rest",
+    "stretch",
+    "switch",
+    "go",
+    "focus",
+    "break",
+];
+
+/// What a routine's step may sound like: "inherit" (the timer's chime),
+/// "none", or any chime, "random", breath or spoken word.
+pub fn valid_step_sound(choice: &str) -> bool {
+    choice == "none"
+        || valid_chime(choice, true)
+        || BREATH_SOUNDS.contains(&choice)
+        || choice
+            .split_once('-')
+            .is_some_and(|(voice, word)| VOICES.contains(&voice) && SPOKEN_WORDS.contains(&word))
+}
+
 // ---------------------------------------------------------------------------
 // Progress styles
 // ---------------------------------------------------------------------------
@@ -150,6 +184,13 @@ pub fn valid_color(choice: &str, allow_inherit: bool) -> bool {
     choice == NO_COLOR
         || (allow_inherit && choice == "inherit")
         || (choice.len() == 7 && choice.starts_with('#') && choice[1..].chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/// The light that marks the window's close button (qml/CloseGlow.qml).
+pub const CLOSE_GLOWS: &[&str] = &["amber", "red", "plum", "ocean", "jade"];
+
+pub fn valid_close_glow(tone: &str) -> bool {
+    CLOSE_GLOWS.contains(&tone)
 }
 
 // ---------------------------------------------------------------------------
@@ -318,6 +359,13 @@ impl TimerState {
 pub struct Step {
     pub label: String,
     pub duration_ms: i64,
+    /// What it sounds like as it begins (see `valid_step_sound`).
+    #[serde(default = "inherit", skip_serializing_if = "is_inherit")]
+    pub sound: String,
+}
+
+fn is_inherit(choice: &str) -> bool {
+    choice == "inherit"
 }
 
 /// A routine: steps played in order, `rounds` times over (0 = until it is
@@ -327,7 +375,7 @@ pub struct Routine {
     pub steps: Vec<Step>,
     #[serde(default = "one")]
     pub rounds: u32,
-    /// A soft cue (the chime, once) when a step changes.
+    /// A soft cue when a step begins: its own sound, or the chime once.
     #[serde(default = "default_true")]
     pub cue: bool,
     /// The pause before each next step, or None for the one in Settings.
@@ -354,14 +402,29 @@ impl Routine {
         i64::from(self.pause_ms.unwrap_or(default_ms).min(MAX_STEP_PAUSE_MS))
     }
 
-    /// Cleans a routine from the UI: trimmed labels, sane durations and
-    /// rounds. None when it has no steps.
+    /// Whether it runs just like `other`: the same steps and rounds, however
+    /// they sound and whatever the pause between them.
+    pub fn runs_like(&self, other: &Routine) -> bool {
+        self.rounds == other.rounds
+            && self.steps.len() == other.steps.len()
+            && self
+                .steps
+                .iter()
+                .zip(&other.steps)
+                .all(|(a, b)| a.label == b.label && a.duration_ms == b.duration_ms)
+    }
+
+    /// Cleans a routine from the UI: trimmed labels, known sounds, sane
+    /// durations and rounds. None when it has no steps.
     pub fn normalized(mut self) -> Option<Routine> {
         self.steps.retain(|s| s.duration_ms > 0);
         self.steps.truncate(64);
         for s in &mut self.steps {
             s.label = s.label.trim().chars().take(40).collect();
             s.duration_ms = clamp_duration(s.duration_ms);
+            if !valid_step_sound(&s.sound) {
+                s.sound = inherit();
+            }
         }
         self.rounds = self.rounds.min(999);
         self.pause_ms = self.pause_ms.map(|ms| ms.min(MAX_STEP_PAUSE_MS));
@@ -395,6 +458,14 @@ pub fn default_routines() -> Vec<SavedRoutine> {
                 .map(|&(label, secs)| Step {
                     label: label.into(),
                     duration_ms: secs * 1000,
+                    // The breathing ones talk you through it.
+                    sound: match label {
+                        "Inhale" => "voice-inhale",
+                        "Hold" => "voice-hold",
+                        "Exhale" => "voice-exhale",
+                        _ => "inherit",
+                    }
+                    .into(),
                 })
                 .collect(),
             rounds,
@@ -678,6 +749,10 @@ pub struct Settings {
     pub tabs: String,
     pub show_in_taskbar: bool,
     pub keep_above_mini: bool,
+    /// The color of the close button's light: one of `CLOSE_GLOWS`.
+    pub close_glow: String,
+    /// Draw an × in that light.
+    pub close_mark: bool,
     pub smooth_ring: bool,
     /// How thick the progress rings are: one of `RING_WEIGHTS`.
     pub ring_weight: String,
@@ -751,6 +826,8 @@ impl Default for Settings {
             tabs: "top".into(),
             show_in_taskbar: true,
             keep_above_mini: true,
+            close_glow: "amber".into(),
+            close_mark: false,
             smooth_ring: false,
             ring_weight: "medium".into(),
             ring_light: "off".into(),
@@ -778,7 +855,8 @@ pub struct Finished {
     pub group: String,
     pub label: String,
     pub sound: bool,
-    /// The chime to play (resolved, never "random" or "inherit").
+    /// The chime or step sound to play (resolved, never "random" or
+    /// "inherit"; empty for a silent step).
     pub chime: String,
     pub repeating: bool,
     /// Repeating at a time of day: the next round is tomorrow's.
@@ -804,6 +882,9 @@ pub struct State {
     last_random: Option<AnimKind>,
     #[serde(skip)]
     last_chime: Option<&'static str>,
+    /// Cues for the routines that `start` has begun, for the UI to play.
+    #[serde(skip)]
+    pub openings: Vec<Finished>,
 }
 
 fn default_true() -> bool {
@@ -829,6 +910,7 @@ impl Default for State {
             rng: seed(),
             last_random: None,
             last_chime: None,
+            openings: Vec::new(),
         };
         for (name, icon, minutes) in [
             ("General", "general", 5),
@@ -903,6 +985,9 @@ impl State {
         }
         if !valid_chime(&self.settings.chime, false) {
             self.settings.chime = default_chime();
+        }
+        if !valid_close_glow(&self.settings.close_glow) {
+            self.settings.close_glow = "amber".into();
         }
         if !valid_progress(&self.settings.progress, false) {
             self.settings.progress = default_progress();
@@ -1156,7 +1241,7 @@ impl State {
 
     /// Makes a timer a routine (or a plain timer again with None). A
     /// running or paused one starts over, unless its steps and rounds stay
-    /// the same (only the cue or the pause changed).
+    /// the same (only its sounds or the pause changed).
     pub fn set_timer_routine(&mut self, g: usize, t: usize, routine: Option<Routine>) -> bool {
         let Some(timer) = self.timer_mut(g, t) else {
             return false;
@@ -1166,7 +1251,7 @@ impl State {
             return false;
         }
         if let (Some(old), Some(new)) = (&timer.routine, &routine) {
-            if old.steps == new.steps && old.rounds == new.rounds {
+            if old.runs_like(new) {
                 timer.routine = routine;
                 return true;
             }
@@ -1337,10 +1422,51 @@ impl State {
             return (*name).to_owned();
         }
         // Random (or anything unknown).
+        self.random_chime()
+    }
+
+    fn random_chime(&mut self) -> String {
         let pool: Vec<&'static str> = CHIMES.iter().copied().filter(|c| Some(*c) != self.last_chime).collect();
         let name = pool[(self.next_rand() % pool.len() as u64) as usize];
         self.last_chime = Some(name);
         name.to_owned()
+    }
+
+    /// What the step a routine is at sounds like, or None when it is silent.
+    fn resolve_step_sound(&mut self, g: usize, t: usize) -> Option<String> {
+        let timer = self.timer(g, t)?;
+        let sound = timer.routine()?.steps.get(timer.step)?.sound.clone();
+        match sound.as_str() {
+            "none" => None,
+            "random" => Some(self.random_chime()),
+            // A file edited by hand may name anything.
+            s if s == "inherit" || !valid_step_sound(s) => Some(self.resolve_chime(g, t)),
+            _ => Some(sound),
+        }
+    }
+
+    /// The cue as a routine starts: its first step's sound, when it has one
+    /// of its own. The chime only marks the changes between steps.
+    fn opening_cue(&mut self, g: usize, t: usize) -> Option<Finished> {
+        let group = &self.groups[g];
+        let timer = &group.timers[t];
+        let routine = timer.routine()?;
+        if !routine.cue || is_inherit(&routine.steps[0].sound) {
+            return None;
+        }
+        let mut cue = Finished {
+            id: timer.id,
+            group: group.name.clone(),
+            label: timer.label.clone(),
+            sound: timer.sound,
+            chime: String::new(),
+            repeating: false,
+            daily: false,
+            step: Some(routine.steps[0].label.clone()),
+            cue: true,
+        };
+        cue.chime = self.resolve_step_sound(g, t)?;
+        Some(cue)
     }
 
     /// Which animation a timer should play, after resolving Inherit and Random.
@@ -1401,6 +1527,9 @@ impl State {
                 let end_ms = next_time_of_day(minute, now);
                 timer.state = TimerState::Running { end_ms };
                 timer.span_ms = end_ms - now;
+            }
+            if let Some(cue) = self.opening_cue(g, t) {
+                self.openings.push(cue);
             }
         }
         true
@@ -1628,8 +1757,15 @@ impl State {
             }
         }
         for (f, &(g, t)) in finished.iter_mut().zip(&changed) {
+            if f.step.is_some() {
+                match self.resolve_step_sound(g, t) {
+                    Some(sound) => f.chime = sound,
+                    None => f.cue = false,
+                }
+                continue;
+            }
             f.chime = self.resolve_chime(g, t);
-            if !f.repeating && f.step.is_none() {
+            if !f.repeating {
                 self.groups[g].timers[t].ring = f.chime.clone();
             }
         }
@@ -2290,14 +2426,17 @@ mod tests {
                 Step {
                     label: "Inhale".into(),
                     duration_ms: 4000,
+                    sound: inherit(),
                 },
                 Step {
                     label: "Hold".into(),
                     duration_ms: 7000,
+                    sound: inherit(),
                 },
                 Step {
                     label: "Exhale".into(),
                     duration_ms: 8000,
+                    sound: inherit(),
                 },
             ],
             rounds: 2,
@@ -2409,6 +2548,116 @@ mod tests {
         s.settings.step_pause_ms = 99_999;
         s.normalize();
         assert_eq!(s.settings.step_pause_ms, MAX_STEP_PAUSE_MS);
+    }
+
+    #[test]
+    fn steps_have_sounds_of_their_own() {
+        let mut s = state();
+        s.settings.step_pause_ms = 0;
+        s.settings.chime = "bowl".into();
+        let a = s.add_from_template(0, 0).unwrap();
+        s.set_timer_routine(0, a, Some(breathing()));
+        s.start(0, a, 0);
+        assert!(s.openings.is_empty(), "the chime only marks changes");
+        let (_, f) = s.process_due(4000);
+        assert_eq!((f[0].cue, f[0].chime.as_str()), (true, "bowl"), "the timer's chime");
+
+        // Giving the steps sounds doesn't start the run over.
+        let mut r = breathing();
+        r.steps[0].sound = "voice-inhale".into();
+        r.steps[1].sound = "none".into();
+        r.steps[2].sound = "breath-out".into();
+        assert!(s.set_timer_routine(0, a, Some(r.clone())));
+        assert_eq!(s.groups[0].timers[a].step, 1);
+        let (_, f) = s.process_due(11_000);
+        assert_eq!((f[0].cue, f[0].chime.as_str()), (true, "breath-out"));
+        let (_, f) = s.process_due(19_000);
+        assert_eq!((f[0].cue, f[0].chime.as_str()), (true, "voice-inhale"));
+        let (_, f) = s.process_due(23_000);
+        assert_eq!(f[0].step.as_deref(), Some("Hold"));
+        assert_eq!((f[0].cue, f[0].chime.as_str()), (false, ""), "a silent step");
+        // The end still rings with the timer's chime.
+        s.process_due(60_000);
+        assert_eq!(s.ringing_chime(), "bowl");
+
+        // A first step with its own sound is heard as the routine starts,
+        // but not again when it goes on after a pause.
+        s.dismiss(0, a);
+        s.start(0, a, 100_000);
+        let cues = std::mem::take(&mut s.openings);
+        assert_eq!(cues.len(), 1);
+        assert_eq!((cues[0].step.as_deref(), cues[0].cue), (Some("Inhale"), true));
+        assert_eq!(cues[0].chime, "voice-inhale");
+        s.pause(0, a, 101_000);
+        s.start(0, a, 102_000);
+        assert!(s.openings.is_empty());
+        // Nor with cues off, or when it is silent.
+        for silent in [(false, "voice-inhale"), (true, "none")] {
+            s.reset(0, a);
+            r.cue = silent.0;
+            r.steps[0].sound = silent.1.into();
+            s.set_timer_routine(0, a, Some(r.clone()));
+            s.start(0, a, 0);
+            assert!(s.openings.is_empty(), "{silent:?}");
+        }
+
+        // Random is a chime; an unknown name falls back to the timer's.
+        r.steps[1].sound = "random".into();
+        r.steps[2].sound = "voice-nope".into();
+        s.groups[0].timers[a].routine = Some(r.clone());
+        s.reset(0, a);
+        s.start(0, a, 0);
+        assert!(CHIMES.contains(&s.process_due(4000).1[0].chime.as_str()));
+        assert_eq!(s.process_due(11_000).1[0].chime, "bowl");
+        let clean = r.normalized().unwrap();
+        assert_eq!(
+            (clean.steps[1].sound.as_str(), clean.steps[2].sound.as_str()),
+            ("random", "inherit")
+        );
+
+        // Older files have no sounds, and the default isn't stored.
+        let old: Step = serde_json::from_str(r#"{"label":"A","duration_ms":1000}"#).unwrap();
+        assert_eq!(old.sound, "inherit");
+        assert!(!serde_json::to_string(&old).unwrap().contains("sound"));
+    }
+
+    #[test]
+    fn every_sound_has_a_file() {
+        let mut names: Vec<String> = CHIMES
+            .iter()
+            .skip(1)
+            .chain(&BREATH_SOUNDS)
+            .map(|n| n.to_string())
+            .collect();
+        names.extend(
+            VOICES
+                .iter()
+                .flat_map(|v| SPOKEN_WORDS.iter().map(move |w| format!("{v}-{w}"))),
+        );
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/sounds");
+        for name in &names {
+            assert!(valid_step_sound(name), "{name}");
+            assert!(
+                std::path::Path::new(&format!("{dir}/{name}.ogg")).exists(),
+                "{name}.ogg"
+            );
+        }
+        assert_eq!(std::fs::read_dir(dir).unwrap().count(), names.len(), "none unused");
+        assert!(!valid_chime("voice-inhale", true), "not an alarm");
+        assert!(!valid_step_sound("voice-") && !valid_step_sound("bowl-inhale"));
+        for r in default_routines() {
+            assert_eq!(r.routine.clone().normalized().unwrap(), r.routine, "{}", r.name);
+        }
+    }
+
+    #[test]
+    fn close_glow_defaults_and_cleans() {
+        let old: Settings = serde_json::from_str(r#"{"view":"compact"}"#).unwrap();
+        assert_eq!((old.close_glow.as_str(), old.close_mark), ("amber", false));
+        let mut s = state();
+        s.settings.close_glow = "beige".into();
+        s.normalize();
+        assert_eq!(s.settings.close_glow, "amber");
     }
 
     #[test]

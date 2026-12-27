@@ -4,7 +4,8 @@
 Every sound is built from scratch here (additive bells, FM, band-limited
 saws and squares, a resonant filter, echo, bit-crushing), then given room
 reverb with sox, levelled to the same loudness and encoded as Ogg Vorbis.
-The output is committed, so building Vaemur needs none of this.
+The output is committed, so building Vaemur needs none of this. The
+spoken words and breaths come from scripts/make-voice.py.
 
 Needs: python-numpy, sox, ffmpeg.
 Usage: scripts/make-sounds.py [name ...]   (default: all)
@@ -405,11 +406,26 @@ def glitch():
     return fade_out(np.concatenate(parts), 20), 25
 
 
+# ---------------------------------------------------------------------------
+# Stillness, for holding a breath (the breaths are scripts/make-voice.py's)
+# ---------------------------------------------------------------------------
+
+def breath_hold():
+    """Stillness: one soft, level tone that hangs in the air."""
+    dur = 1.7
+    t = tt(dur)
+    env = (1 - np.exp(-t / 0.05)) * np.exp(-t / 0.6)
+    y = sum(a * np.sin(2 * np.pi * hz(n) * (1 + d) * t)
+            for n, a in [("E4", 1.0), ("B4", 0.55), ("E5", 0.2)] for d in (-0.0012, 0.0012))
+    return y * env, 60
+
+
 SOUNDS = {
     "softbell": softbell, "crystal": crystal, "marimba": marimba, "bowl": bowl,
     "musicbox": musicbox, "windchime": windchime,
     "pulse": pulse, "holo": holo, "starship": starship, "quantum": quantum,
     "neon": neon, "netrunner": netrunner, "overdrive": overdrive, "chrome": chrome, "glitch": glitch,
+    "breath-hold": breath_hold,
 }
 
 # ---------------------------------------------------------------------------
@@ -417,13 +433,13 @@ SOUNDS = {
 # ---------------------------------------------------------------------------
 
 
-def write_wav(path, y):
+def write_wav(path, y, rate=SR):
     y = y / max(1e-9, np.max(np.abs(y))) * 0.5
     data = (y * 32767).astype("<i2").tobytes()
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
-        w.setframerate(SR)
+        w.setframerate(rate)
         w.writeframes(data)
 
 
@@ -441,18 +457,24 @@ def render(name, fn, tmp):
     # Let long-ringing tones die away instead of being cut at the end.
     k = min(len(y), n_(0.6))
     y[-k:] *= np.cos(np.linspace(0, np.pi / 2, k)) ** 2
-    dry, wet = tmp / f"{name}-dry.wav", tmp / f"{name}-wet.wav"
+    dry = tmp / f"{name}-dry.wav"
     write_wav(dry, y)
-    subprocess.run(["sox", str(dry), str(wet), "pad", "0", "0.8",
-                    "reverb", str(reverb), "50", "80", "0", "8", "0",
+    finish(name, dry, tmp, reverb=reverb)
+
+
+def finish(name, dry, tmp, pad=0.8, reverb=40, wet_db=0, lufs=TARGET_LUFS):
+    """Reverb, loudness and Ogg Vorbis for a dry WAV (also make-voice.py's)."""
+    wet = tmp / f"{name}-wet.wav"
+    subprocess.run(["sox", str(dry), "-r", str(SR), str(wet), "pad", "0", str(pad),
+                    "reverb", str(reverb), "50", "80", "0", "8", str(wet_db),
                     "channels", "1", "fade", "t", "0", "-0", "0.4"], check=True)
     i, p = loudness(wet)
-    gain = min(TARGET_LUFS - i, PEAK_DB - p)
+    gain = min(lufs - i, PEAK_DB - p)
     out = OUT / f"{name}.ogg"
     subprocess.run(["sox", str(wet), "-C", "5", str(out), "gain", f"{gain:.2f}"], check=True)
     i2, p2 = loudness(out)
     secs = float(subprocess.run(["sox", "--i", "-D", str(out)], capture_output=True, text=True).stdout)
-    print(f"{name:10} {secs:4.2f}s  {i2:6.1f} LUFS  peak {p2:5.1f} dBFS  {out.stat().st_size // 1024:3d} KiB")
+    print(f"{name:18} {secs:4.2f}s  {i2:6.1f} LUFS  peak {p2:5.1f} dBFS  {out.stat().st_size // 1024:3d} KiB")
 
 
 def main():

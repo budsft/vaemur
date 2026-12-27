@@ -10,8 +10,8 @@ import io.github.budsft.vaemur
 ColumnLayout {
     id: re
 
-    /// The routine to start from ({steps:[{label,duration_ms}], rounds, cue,
-    /// pause_ms}) or null.
+    /// The routine to start from ({steps:[{label,duration_ms,sound}], rounds,
+    /// cue, pause_ms}) or null.
     property var initial: null
     /// Offer the saved routines as presets, and saving to them.
     property bool presets: true
@@ -38,7 +38,7 @@ ColumnLayout {
         if (!r || !r.steps)
             return
         for (const s of r.steps)
-            steps.append({ label: s.label || "", ms: s.duration_ms })
+            steps.append({ label: s.label || "", ms: s.duration_ms, sound: s.sound || "inherit" })
         re.rounds = r.rounds === undefined ? 1 : r.rounds
         re.cue = r.cue === undefined ? true : r.cue
         re.pauseMs = r.pause_ms ?? -1
@@ -54,7 +54,7 @@ ColumnLayout {
         for (let i = 0; i < steps.count; i++) {
             const s = steps.get(i)
             if (s.ms > 0)
-                list.push({ label: s.label, duration_ms: s.ms })
+                list.push({ label: s.label, duration_ms: s.ms, sound: s.sound })
         }
         const v = { steps: list, rounds: re.rounds, cue: re.cue }
         if (re.pauseMs >= 0)
@@ -65,6 +65,13 @@ ColumnLayout {
     function json() {
         const v = value()
         return v.steps.length ? JSON.stringify(v) : ""
+    }
+    /// Gives every step the sound in `family` that goes with its name (see
+    /// Util.soundForStep), or the timer's chime.
+    function fillSounds(family) {
+        for (let i = 0; i < steps.count; i++)
+            steps.setProperty(i, "sound", family === "inherit" ? family : Util.soundForStep(steps.get(i).label, family))
+        re.cue = true
     }
     /// Saves the steps under `saveName` in Settings, replacing a routine of
     /// the same name.
@@ -102,7 +109,7 @@ ColumnLayout {
             if (box)
                 load(box)
             else
-                steps.append({ label: "", ms: 60000 })
+                steps.append({ label: "", ms: 60000, sound: "inherit" })
         }
     }
     Timer { id: savedNote; interval: 1800 }
@@ -172,6 +179,7 @@ ColumnLayout {
                 required property int index
                 required property string label
                 required property double ms
+                required property string sound
                 width: stepList.width - stepList.lane
                 height: rowProbe.implicitHeight
                 spacing: 4
@@ -206,6 +214,55 @@ ColumnLayout {
                     }
                 }
                 Item { Layout.fillWidth: true }
+                // What the step sounds like, by name where there is room.
+                QQC2.AbstractButton {
+                    id: soundButton
+                    readonly property bool own: stepRow.sound !== "inherit"
+                    readonly property bool named: stepRow.width >= 400
+                    Layout.preferredWidth: named ? 98 : 26
+                    Layout.preferredHeight: 26
+                    text: Util.stepSoundShort(stepRow.sound)
+                    enabled: re.cue
+                    opacity: enabled ? 1 : 0.7
+                    onClicked: soundPopup.openFor(stepRow.index, stepRow.sound, soundButton)
+                    Accessible.name: "Sound of step " + (stepRow.index + 1) + ": " + Util.stepSoundName(stepRow.sound)
+                    QQC2.ToolTip.visible: hovered && !soundPopup.opened
+                    QQC2.ToolTip.delay: 700
+                    QQC2.ToolTip.text: "Sound: " + Util.stepSoundName(stepRow.sound)
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    background: Rectangle {
+                        radius: 13
+                        color: Qt.alpha(Kirigami.Theme.textColor, soundButton.hovered || soundButton.down ? 0.12
+                                                                 : soundButton.own ? 0.07 : 0)
+                        border.width: soundButton.visualFocus ? 2 : 0
+                        border.color: Kirigami.Theme.focusColor
+                    }
+                    contentItem: Item {
+                        Kirigami.Icon {
+                            id: soundIcon
+                            x: soundButton.named ? 8 : (parent.width - width) / 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 14
+                            height: 14
+                            isMask: true
+                            source: stepRow.sound === "none" ? "audio-volume-muted" : "audio-volume-high"
+                            color: Kirigami.Theme.textColor
+                            opacity: soundButton.own ? 1 : 0.6
+                        }
+                        QQC2.Label {
+                            visible: soundButton.named
+                            anchors.left: soundIcon.right
+                            anchors.leftMargin: 5
+                            anchors.right: parent.right
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: soundButton.text
+                            elide: Text.ElideRight
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            opacity: soundButton.own ? 1 : 0.6
+                        }
+                    }
+                }
                 IconButton {
                     size: 26
                     icon: "go-up"
@@ -242,7 +299,7 @@ ColumnLayout {
             flat: true
             enabled: steps.count < 64
             onClicked: {
-                steps.append({ label: "", ms: steps.count ? steps.get(steps.count - 1).ms : 30000 })
+                steps.append({ label: "", ms: steps.count ? steps.get(steps.count - 1).ms : 30000, sound: "inherit" })
                 stepList.positionViewAtEnd()
             }
         }
@@ -286,9 +343,48 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
     }
-    QQC2.Switch {
-        text: "Soft cue at each step (the chime, once)"
-        checked: re.cue
-        onToggled: re.cue = checked
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+        QQC2.Switch {
+            text: "Sound at each step"
+            checked: re.cue
+            onToggled: {
+                re.cue = checked
+                checked = Qt.binding(() => re.cue)
+            }
+        }
+        Item { Layout.fillWidth: true }
+        QQC2.Button {
+            text: "Set all"
+            icon.name: "audio-volume-high"
+            flat: true
+            down: fillMenu.opened || pressed
+            onClicked: fillMenu.opened ? fillMenu.close() : fillMenu.open()
+            QQC2.ToolTip.visible: hovered && !fillMenu.opened
+            QQC2.ToolTip.delay: 400
+            QQC2.ToolTip.text: "Picks every step's sound from its name. To choose one step's, press the sound in its row."
+            QQC2.Menu {
+                id: fillMenu
+                x: parent.width - width
+                y: -height
+                closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutsideParent
+                QQC2.MenuItem { text: "The timer's chime"; onTriggered: re.fillSounds("inherit") }
+                QQC2.MenuSeparator {}
+                QQC2.MenuItem { text: "Voice says the step"; onTriggered: re.fillSounds("voice") }
+                QQC2.MenuItem { text: "Whisper says the step"; onTriggered: re.fillSounds("whisper") }
+                QQC2.MenuItem { text: "Breathes along"; onTriggered: re.fillSounds("breath") }
+            }
+        }
+    }
+
+    StepSoundPopup {
+        id: soundPopup
+        onPicked: (step, sound) => steps.setProperty(step, "sound", sound)
+    }
+    // DevCapture opens it through Ui.
+    Connections {
+        target: Ui
+        function onPickStepSound(step) { soundPopup.openFor(step, steps.get(step).sound, stepList.itemAtIndex(step)) }
     }
 }
