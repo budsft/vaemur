@@ -69,6 +69,14 @@
     <binary>vaemur</binary>
   </provides>
   <releases>
+    <release version="0.3.3" date="2026-12-27">
+      <description>
+        <p>A quieter close button:</p>
+        <ul>
+          <li>Resting the pointer on the close button no longer opens a tooltip over its light</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.2" date="2026-12-26">
       <description>
         <p>Routines you can follow with your eyes closed:</p>
