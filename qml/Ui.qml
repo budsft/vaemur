@@ -85,7 +85,8 @@ QtObject {
 
     /// The Settings section last shown (for this session).
     property int settingsSection: 0
-    /// The tab shown in the timer and template editors.
+    /// The tab shown in the template editor. The timer editor turns to its
+    /// look at 1 and a routine's steps at 3.
     property int editorTab: 0
 
     /// The layer a dragged timer floats in (set by Main).

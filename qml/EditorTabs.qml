@@ -3,7 +3,7 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
-// A row of pill tabs for the editors (Timer · Look · When done). Each tab
+// A row of pill tabs for the template editor (Timer · Look · When done). Each tab
 // is {name, icon}; `current` is the chosen one.
 Row {
     id: tabs

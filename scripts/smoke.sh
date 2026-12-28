@@ -28,7 +28,7 @@ for g in red plum ocean jade amber; do steps="$steps;set close_glow $g;move 741 
 steps="$steps;view mini;move 265 15;wait 200;move 100 40;view regular"
 steps="$steps;set step_pause_ms 2000;reset 1;toggle 1;wait 7000;view focus;wait 300;view mini;wait 300;view regular;reset 1"
 steps="$steps;endsat 0 1050;reset 0;wait 150;toggle 0;wait 300;view mini;wait 300;view regular;edit 0;wait 300;close;reset 0;endsat 0 -1"
-steps="$steps;open timer;wait 300;close;open template;wait 300;tab 1;wait 300;close"
+steps="$steps;open timer;wait 300;tab 1;wait 300;tab 3;wait 300;close;open template;wait 300;tab 1;wait 300;close"
 steps="$steps;custom 2000;wait 2600;view compact;wait 300;view mini;wait 300;view focus;wait 300;quit"
 
 mkdir -p "$work/cap" "$work/config"

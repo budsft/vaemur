@@ -4,9 +4,9 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
-// The frame of the timer and template editors: a header, pill tabs, the
-// chosen tab's page (scrolling when it doesn't fit) and the buttons, which
-// always stay in view. Children are the pages, one per tab; all of them
+// The frame of the template editor: a header, pill tabs, the chosen tab's
+// page (scrolling when it doesn't fit) and the buttons, which always stay
+// in view. Children are the pages, one per tab; all of them
 // exist, so the editor can read every field when saving. The panel keeps
 // the tallest page's height, so it doesn't jump between tabs.
 Item {

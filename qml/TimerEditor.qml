@@ -1,223 +1,329 @@
 import QtQuick
-import QtQuick.Layouts
-import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
-// Create (row = -1) or edit a timer in the current group, in three tabs:
-// the time (or a routine's steps), its look, and what happens when done.
-EditorShell {
-    id: page
+// Create (row = -1) or edit a timer in the current group: a dial to set it
+// by, with the buttons of a timer card under it. Its look and a routine's
+// steps have pages of their own.
+Item {
+    id: editor
 
     required property int row
-    readonly property bool isNew: row < 0
-    readonly property var tpl: Ui.group.template
-    readonly property var existing: isNew ? null : JSON.parse(App.timerJson(App.currentGroup, row))
+    /// The sheet leaves the margins and the close button to us.
+    readonly property bool ownFrame: true
+    /// "main", "look" or "steps".
+    property string page: "main"
+    readonly property Item shownPage: page === "look" ? look : page === "steps" ? steps : main
 
-    title: isNew ? "New timer in " + Ui.group.name : "Edit timer"
-    icon: Util.iconSource(Ui.group.icon)
-    // The editor takes on the color being picked.
-    accent: colorPick.value === "inherit" ? Ui.group.accent : Ui.accentColor(colorPick.value)
-    tabs: [{ name: "Timer", icon: "chronometer" },
-           { name: "Look", icon: "preferences-desktop-theme" },
-           { name: "When done", icon: "preferences-desktop-notification-bell" }]
+    readonly property alias draft: draft
 
+    signal done()
+
+    implicitWidth: page === "steps" ? 508 : page === "look" ? 384 : 348
+    implicitHeight: shownPage.implicitHeight + 40
+
+    TimerDraft { id: draft; row: editor.row }
+
+    function go(to) {
+        if (page === "steps")
+            keepSteps()
+        page = to
+        editor.forceActiveFocus()
+    }
+    function keepSteps() {
+        const edited = stepsLoader.item ? stepsLoader.item.value() : null
+        if (edited && edited.steps.length)
+            draft.routine = edited
+    }
     function save(start) {
-        const g = App.currentGroup
-        const routineJson = kind.routine && routineLoader.item ? routineLoader.item.json() : ""
-        let r = row
-        const endsAt = kind.endsAt ? endTime.minute : -1
-        // A routine or an end time is set before starting, since setting one
-        // starts over.
-        if (isNew)
-            r = App.addCustomTimer(g, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked,
-                                   start && !routineJson && endsAt < 0)
-        else
-            App.editTimer(g, row, label.text, duration.valueMs, anim.value, repeat.checked, sound.checked)
-        if (r >= 0) {
-            App.setTimerRoutine(g, r, routineJson)
-            App.setTimerEndsAt(g, r, endsAt)
-            App.setTimerChime(g, r, chime.value)
-            App.setTimerProgress(g, r, progressStyle.value)
-            App.setTimerCard(g, r, cardLook.value)
-            App.setTimerDigits(g, r, digits.value)
-            App.setTimerColor(g, r, colorPick.value)
-            App.setTimerColorParts(g, r, parts.value ? JSON.stringify(parts.value) : "")
-            App.setTimerLight(g, r, ringLight.value)
-            if (start && (routineJson || endsAt >= 0))
-                App.toggle(g, r)
-        }
-        page.done()
+        draft.save(start)
+        editor.done()
     }
 
-    Keys.onReturnPressed: save(isNew)
-    Keys.onEnterPressed: save(isNew)
+    Component.onCompleted: {
+        Ui.editorTab = 0
+        name.forceActiveFocus()
+    }
+    // Enter starts (or saves) from the dial; Escape goes back to it first.
+    Keys.onReturnPressed: event => page === "main" ? save(draft.isNew) : event.accepted = false
+    Keys.onEnterPressed: event => page === "main" ? save(draft.isNew) : event.accepted = false
+    Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && page !== "main"
+    Keys.onEscapePressed: go("main")
 
-    // -- Timer -------------------------------------------------------------
-    ColumnLayout {
-        spacing: 14
-        GridLayout {
-            Layout.fillWidth: true
-            columns: 2
-            columnSpacing: 10
-            rowSpacing: 10
-            QQC2.Label { text: "Name:"; Layout.alignment: Qt.AlignRight }
-            QQC2.TextField {
-                id: label
-                Layout.fillWidth: true
-                placeholderText: page.tpl.label || "Timer"
-                text: page.existing ? page.existing.label : (page.tpl.label || "")
-                Component.onCompleted: forceActiveFocus()
+    // DevCapture turns pages through Ui: 1 is the look, 3 the steps.
+    Connections {
+        target: Ui
+        function onEditorTabChanged() { editor.go(Ui.editorTab === 1 ? "look" : Ui.editorTab === 3 ? "steps" : "main") }
+        function onPickStepSound(step) {
+            if (editor.page === "steps")
+                return
+            editor.go("steps")
+            soundLater.step = step
+            soundLater.start()
+        }
+    }
+    Timer {
+        id: soundLater
+        property int step: 0
+        interval: 60
+        onTriggered: Ui.pickStepSound(step)
+    }
+
+    component PageTitle: Item {
+        id: head
+        property string text
+        width: parent ? parent.width : 0
+        implicitHeight: 30
+        IconButton {
+            x: -6
+            size: 30
+            icon: "arrow-left"
+            tip: "Back"
+            onClicked: editor.go("main")
+        }
+        Text {
+            x: 32
+            anchors.verticalCenter: parent.verticalCenter
+            text: head.text
+            color: Kirigami.Theme.textColor
+            font.pixelSize: 16
+            font.weight: Font.DemiBold
+        }
+    }
+
+    // -- the dial ------------------------------------------------------------
+    Column {
+        id: main
+        visible: editor.page === "main"
+        x: 22
+        y: 20
+        width: parent.width - 44
+
+        Item {
+            width: parent.width
+            height: 28
+            NameField {
+                id: name
+                x: 34
+                width: parent.width - 68
+                anchors.verticalCenter: parent.verticalCenter
+                hint: draft.isNew ? "New timer in " + draft.group.name : "Timer"
+                accent: draft.accent
+                text: draft.name
+                onTextEdited: draft.name = text
+                // A routine can bring its name along.
+                Connections {
+                    target: draft
+                    function onNameChanged() { if (name.text !== draft.name) name.text = draft.name }
+                }
             }
-            QQC2.Label { text: "Kind:"; Layout.alignment: Qt.AlignRight }
-            TimerKind {
-                id: kind
-                value: page.existing ? of(page.existing.routine, page.existing.endsAt)
-                                     : of(page.tpl.routine, page.tpl.ends_at)
+            IconButton {
+                anchors.right: parent.right
+                anchors.rightMargin: -5
+                anchors.verticalCenter: parent.verticalCenter
+                size: 28
+                activeFocusOnTab: false
+                opacity: hovered ? 1 : 0.7
+                icon: "window-close"
+                tip: "Close"
+                onClicked: editor.done()
             }
         }
-        DurationPicker {
-            id: duration
-            Layout.fillWidth: true
-            visible: kind.value === "duration"
-            initialMs: page.existing ? page.existing.durationMs : page.tpl.duration_ms
+        Item { width: 1; height: 10 }
+        DialInput {
+            anchors.horizontalCenter: parent.horizontalCenter
+            draft: draft
+            onStepsRequested: editor.go("steps")
         }
-        EndsAtPicker {
-            id: endTime
-            Layout.fillWidth: true
-            visible: kind.endsAt
-            initial: page.existing ? page.existing.endsAt : (page.tpl.ends_at ?? -1)
+        Item { width: 1; height: 14 }
+        Item {
+            width: parent.width
+            height: 28
+            PresetRow {
+                visible: draft.kind !== "routine"
+                anchors.fill: parent
+                draft: draft
+            }
+            // Which routine; its last entry opens the steps.
+            Rectangle {
+                id: routinePill
+                visible: draft.kind === "routine"
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(parent.width, routineName.implicitWidth + 46)
+                height: 28
+                radius: 14
+                color: Qt.alpha(Kirigami.Theme.textColor, routineHover.hovered || activeFocus || routines.opened ? 0.11 : 0.06)
+                activeFocusOnTab: visible
+                Keys.onSpacePressed: routines.open()
+                Text {
+                    id: routineName
+                    x: 14
+                    width: parent.width - 42
+                    anchors.verticalCenter: parent.verticalCenter
+                    elide: Text.ElideRight
+                    text: draft.savedRoutine ? draft.savedRoutine.name : "Own steps"
+                    color: Kirigami.Theme.textColor
+                    font.pixelSize: 13
+                    font.weight: Font.Medium
+                }
+                Kirigami.Icon {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 11
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 12
+                    height: 12
+                    source: "arrow-down"
+                    isMask: true
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.7
+                }
+                HoverHandler { id: routineHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: routines.open() }
+                PickList {
+                    id: routines
+                    x: (parent.width - width) / 2
+                    y: parent.height + 6
+                    accent: draft.accent
+                    value: draft.savedRoutine ? draft.savedRoutine.name : ""
+                    options: [{ key: "", name: "Edit steps…" }].concat(Ui.settings.routines.map(
+                        r => ({ key: r.name, name: r.name, category: Util.formatShort(r.steps.reduce((sum, s) => sum + s.duration_ms, 0) * Math.max(1, r.rounds ?? 1)) })))
+                    onPicked: key => {
+                        const r = Ui.settings.routines.find(r => r.name === key)
+                        if (r)
+                            draft.useRoutine(r)
+                        else
+                            editor.go("steps")
+                    }
+                }
+                Accessible.role: Accessible.ComboBox
+                Accessible.name: "Routine: " + routineName.text
+            }
         }
+        Item { width: 1; height: 14 }
+        Segments {
+            width: parent.width
+            value: draft.kind
+            options: [
+                { key: "duration", name: "Duration", hint: "Counts down for a set time" },
+                { key: "endsAt", name: "Ends at", hint: "Counts down to a time of day, like 5:30 PM" },
+                { key: "routine", name: "Routine", hint: "Steps in sequence, like breathing, stretching or Pomodoro" }
+            ]
+            onPicked: key => draft.kind = key
+        }
+        Item { width: 1; height: 18 }
+
+        // As on a card: one big button, small ones to its sides.
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 12
+            IconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                size: 38
+                icon: "draw-brush"
+                tip: "Look"
+                onClicked: editor.go("look")
+            }
+            IconButton {
+                id: chimeButton
+                anchors.verticalCenter: parent.verticalCenter
+                size: 38
+                icon: draft.sound ? "notifications" : "notifications-disabled"
+                iconColor: draft.sound ? draft.accent : Kirigami.Theme.textColor
+                // Out of the way of the list it opens.
+                tip: chimes.opened ? "" : draft.sound ? "Chime: " + Util.chimeName(draft.chime === "inherit" ? draft.defaultChime : draft.chime) : "Silent"
+                onClicked: chimes.open()
+                PickList {
+                    id: chimes
+                    x: (parent.width - width) / 2
+                    y: -height - 6
+                    accent: draft.accent
+                    value: draft.sound ? draft.chime : "silent"
+                    options: [{ key: "silent", name: "Silent" },
+                              { key: "inherit", name: "Default (" + Util.chimeName(draft.defaultChime) + ")" },
+                              { key: "random", name: "Random" }].concat(Util.chimes)
+                    // Picking one plays it.
+                    onPicked: key => {
+                        draft.sound = key !== "silent"
+                        if (!draft.sound)
+                            return
+                        draft.chime = key
+                        Native.previewChime(Util.pickChime(key === "inherit" ? draft.defaultChime : key))
+                    }
+                }
+            }
+            IconButton {
+                size: 58
+                iconSize: 28
+                icon: draft.isNew ? "media-playback-start" : "dialog-ok-apply"
+                fill: draft.buttonColor
+                iconColor: Util.ink(draft.buttonColor)
+                tip: draft.isNew ? "Start" : "Save"
+                onClicked: editor.save(draft.isNew)
+            }
+            IconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                size: 38
+                // A routine has rounds instead.
+                enabled: draft.kind !== "routine"
+                opacity: enabled ? 1 : 0.3
+                icon: "media-playlist-repeat"
+                iconColor: draft.repeat && enabled ? draft.accent : Kirigami.Theme.textColor
+                fill: draft.repeat && enabled ? Qt.alpha(draft.accent, 0.2) : "transparent"
+                tip: draft.kind === "endsAt" ? (draft.repeat ? "Every day at this time" : "Once; press for every day")
+                                             : (draft.repeat ? "Starts again when done" : "Repeat")
+                onClicked: draft.repeat = !draft.repeat
+            }
+            IconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                size: 38
+                icon: draft.isNew ? "list-add" : "edit-delete"
+                tip: draft.isNew ? "Add without starting" : "Delete"
+                onClicked: {
+                    if (draft.isNew) {
+                        editor.save(false)
+                        return
+                    }
+                    App.removeTimer(draft.groupIndex, editor.row)
+                    editor.done()
+                }
+            }
+        }
+    }
+
+    // -- its look ------------------------------------------------------------
+    Column {
+        id: look
+        visible: editor.page === "look"
+        x: 24
+        y: 20
+        width: parent.width - 48
+        spacing: 16
+        PageTitle { text: "Look" }
         Loader {
-            id: routineLoader
-            Layout.fillWidth: true
-            active: kind.routine
-            visible: active
+            width: parent.width
+            active: look.visible
+            sourceComponent: LookPage { draft: editor.draft }
+        }
+    }
+
+    // -- a routine's steps ---------------------------------------------------
+    Column {
+        id: steps
+        visible: editor.page === "steps"
+        x: 24
+        y: 20
+        width: parent.width - 48
+        spacing: 14
+        PageTitle { text: "Steps" }
+        Loader {
+            id: stepsLoader
+            width: parent.width
+            active: steps.visible
             sourceComponent: RoutineEditor {
-                initial: page.existing ? page.existing.routine : page.tpl.routine
-                saveName: label.text.trim() || label.placeholderText
-                onPresetPicked: name => { if (!label.text.trim().length) label.text = name }
+                initial: draft.routine
+                saveName: draft.name.trim() || "My routine"
+                onPresetPicked: name => { if (!draft.name.trim().length) draft.name = name }
             }
         }
     }
-
-    // -- Look --------------------------------------------------------------
-    Kirigami.FormLayout {
-        wideMode: true
-        AccentPicker {
-            id: colorPick
-            Kirigami.FormData.label: "Color:"
-            // Group, No color and six colors, then the other four.
-            Layout.preferredWidth: 348
-            allowInherit: true
-            allowNone: true
-            inheritColor: Ui.group.accent
-            value: page.existing ? page.existing.color : "inherit"
-            Layout.topMargin: 6
-        }
-        ColorPartsPicker {
-            id: parts
-            Kirigami.FormData.label: "Color on:"
-            colorKey: colorPick.value === "inherit" ? Ui.group.accentKey : colorPick.value
-            value: page.existing ? page.existing.colorParts : null
-            groupParts: Ui.group.colorParts
-            look: Util.resolveCard(cardLook.value, "inherit", cardLook.inheritsFrom, cardLook.shuffle)
-        }
-        // The color stands apart from the styles below it.
-        Kirigami.Separator {
-            Kirigami.FormData.isSection: true
-        }
-        AnimationPicker {
-            id: anim
-            Kirigami.FormData.label: "Start animation:"
-            Layout.fillWidth: true
-            value: page.existing ? page.existing.animation : "inherit"
-            inheritsFrom: page.tpl.animation !== "inherit" ? page.tpl.animation : Ui.settings.animation
-            accent: parts.ringColor
-        }
-        ProgressPicker {
-            id: progressStyle
-            Kirigami.FormData.label: "Progress style:"
-            Layout.fillWidth: true
-            value: page.existing ? page.existing.progress : (page.tpl.progress || "inherit")
-            inheritsFrom: page.tpl.progress && page.tpl.progress !== "inherit" ? page.tpl.progress : Ui.settings.progress
-            accent: parts.ringColor
-        }
-        LightPicker {
-            id: ringLight
-            Kirigami.FormData.label: "Ring light:"
-            Layout.fillWidth: true
-            value: page.existing ? page.existing.light : (page.tpl.light || "inherit")
-            inheritsFrom: page.tpl.light && page.tpl.light !== "inherit" ? page.tpl.light : Ui.settings.ring_light
-            accent: parts.ringColor
-        }
-        CardPicker {
-            id: cardLook
-            Kirigami.FormData.label: "Card look:"
-            Layout.fillWidth: true
-            value: page.existing ? page.existing.card : (page.tpl.card || "inherit")
-            inheritsFrom: page.tpl.card && page.tpl.card !== "inherit" ? page.tpl.card : Ui.settings.card_look
-            accent: parts.lookColor
-        }
-        DigitPicker {
-            id: digits
-            Kirigami.FormData.label: "Digit motion:"
-            Layout.fillWidth: true
-            value: page.existing ? page.existing.digits : (page.tpl.digits || "inherit")
-            inheritsFrom: page.tpl.digits && page.tpl.digits !== "inherit" ? page.tpl.digits : Ui.settings.digits
-            accent: parts.ringColor
-        }
-    }
-
-    // -- When done ---------------------------------------------------------
-    Kirigami.FormLayout {
-        wideMode: true
-        QQC2.Switch {
-            id: repeat
-            Kirigami.FormData.label: "Repeat:"
-            enabled: !kind.routine
-            text: kind.routine ? "Set by the routine's rounds" : kind.endsAt ? "Every day at this time" : "Start again when done"
-            checked: page.existing ? page.existing.repeat : page.tpl.repeat
-        }
-        QQC2.Switch {
-            id: sound
-            Kirigami.FormData.label: "Sound:"
-            text: "Chime when done"
-            checked: page.existing ? page.existing.sound : page.tpl.sound
-        }
-        ChimePicker {
-            id: chime
-            Kirigami.FormData.label: "Chime:"
-            Layout.fillWidth: true
-            enabled: sound.checked
-            value: page.existing ? page.existing.chime : (page.tpl.chime || "inherit")
-            inheritsFrom: page.tpl.chime && page.tpl.chime !== "inherit" ? page.tpl.chime : Ui.settings.chime
-        }
-    }
-
-    buttons: [
-        QQC2.Button {
-            visible: !page.isNew
-            text: "Delete"
-            icon.name: "edit-delete"
-            onClicked: {
-                App.removeTimer(App.currentGroup, page.row)
-                page.done()
-            }
-        },
-        Item { Layout.fillWidth: true },
-        QQC2.Button { text: "Cancel"; onClicked: page.done() },
-        QQC2.Button {
-            text: page.isNew ? "Add" : "Save"
-            icon.name: page.isNew ? "list-add" : "document-save"
-            onClicked: page.save(false)
-        },
-        QQC2.Button {
-            visible: page.isNew
-            text: "Add & start"
-            icon.name: "media-playback-start"
-            highlighted: true
-            onClicked: page.save(true)
-        }
-    ]
 }
