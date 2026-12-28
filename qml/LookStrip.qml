@@ -135,7 +135,7 @@ Column {
             }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: strip.pick(tile.key) }
-            Tip { shown: hover.hovered; text: tile.key === "inherit" ? "The group's or Settings' choice" : strip.nameOf(tile.key) }
+            Tip { shown: hover.hovered; text: tile.key === "inherit" ? strip.draft.isTemplate ? "Settings' choice" : "The group's or Settings' choice" : strip.nameOf(tile.key) }
             Accessible.role: Accessible.RadioButton
             Accessible.name: strip.nameOf(key)
             Accessible.checked: chosen

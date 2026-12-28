@@ -1,19 +1,22 @@
 import QtQuick
 import io.github.budsft.vaemur
 
-// Everything the timer editor edits, for a new timer (row = -1) or one that
-// exists, and how it all resolves: what the timer will look like, when it
-// will end. Controls write straight to it; save() hands it to the app.
+// Everything the timer editor edits, for a new timer (row = -1), one that
+// exists, or a group's template, and how it all resolves: what the timer
+// will look like, when it will end. Controls write straight to it; save()
+// hands it to the app.
 QtObject {
     id: draft
 
     required property int row
-    readonly property bool isNew: row < 0
+    /// The template of the group, which its new timers start from.
+    property bool isTemplate: false
+    readonly property bool isNew: row < 0 && !isTemplate
     /// The group the editor was opened in, whichever is shown later.
     property int groupIndex: App.currentGroup
     readonly property var group: Ui.groups[groupIndex] || Ui.fallbackGroup
     readonly property var tpl: group.template
-    readonly property var existing: isNew ? null : JSON.parse(App.timerJson(groupIndex, row))
+    readonly property var existing: row < 0 ? null : JSON.parse(App.timerJson(groupIndex, row))
 
     property string name: existing ? existing.label : (tpl.label || "")
     /// "duration", "endsAt" or "routine".
@@ -36,11 +39,14 @@ QtObject {
     property string color: existing ? existing.color : "inherit"
     /// {ring, button, card}, or null for the group's choice.
     property var parts: existing ? existing.colorParts : null
-    property string animation: existing ? existing.animation : "inherit"
+    property string animation: existing ? existing.animation : isTemplate ? tpl.animation : "inherit"
     property string progress: existing ? existing.progress : (tpl.progress || "inherit")
     property string light: existing ? existing.light : (tpl.light || "inherit")
     property string card: existing ? existing.card : (tpl.card || "inherit")
     property string digits: existing ? existing.digits : (tpl.digits || "inherit")
+
+    /// A template's: N starts the timers it adds.
+    property bool autoStart: tpl.auto_start
 
     // Assigning it drops the binding, so switching groups under the open
     // editor (Ctrl+1…9) doesn't move the timer.
@@ -93,7 +99,7 @@ QtObject {
     // -- look ----------------------------------------------------------------
     /// What "Default" stands for: the template's choice, else Settings'.
     function fallback(key, setting) {
-        return tpl[key] && tpl[key] !== "inherit" ? tpl[key] : Ui.settings[setting]
+        return !isTemplate && tpl[key] && tpl[key] !== "inherit" ? tpl[key] : Ui.settings[setting]
     }
     readonly property string defaultChime: fallback("chime", "chime")
     readonly property string defaultAnimation: fallback("animation", "animation")
@@ -116,11 +122,30 @@ QtObject {
     }
 
     // -- saving --------------------------------------------------------------
+    readonly property string routineJson: kind === "routine" && steps.length
+        ? JSON.stringify({ steps: steps, rounds: routine.rounds, cue: routine.cue, pause_ms: routine.pause_ms }) : ""
+    readonly property int endsAt: kind === "endsAt" ? minute : -1
+
+    /// Saves the template, and adds a timer from it if asked.
+    function saveTemplate(add) {
+        const g = groupIndex
+        const choices = { chime: chime, progress: progress, card: card, digits: digits, light: light,
+                          routine: routineJson, endsAt: endsAt }
+        App.setTemplate(g, name, ms, animation, repeat, sound, autoStart)
+        App.setTemplateChime(g, choices.chime)
+        App.setTemplateProgress(g, choices.progress)
+        App.setTemplateCard(g, choices.card)
+        App.setTemplateDigits(g, choices.digits)
+        App.setTemplateLight(g, choices.light)
+        App.setTemplateRoutine(g, choices.routine)
+        App.setTemplateEndsAt(g, choices.endsAt)
+        if (add) {
+            App.currentGroup = g
+            App.addTimer(g)
+        }
+    }
     function save(start) {
         const g = groupIndex
-        const routineJson = kind === "routine" && steps.length
-            ? JSON.stringify({ steps: steps, rounds: routine.rounds, cue: routine.cue, pause_ms: routine.pause_ms }) : ""
-        const endsAt = kind === "endsAt" ? minute : -1
         let r = row
         // A routine or an end time is set before starting, since setting one
         // starts over.

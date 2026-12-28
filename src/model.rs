@@ -781,7 +781,7 @@ pub struct Settings {
     pub routines: Vec<SavedRoutine>,
     /// The pause between a routine's steps, for routines without their own.
     pub step_pause_ms: u32,
-    /// One-tap durations under the duration wheels, in seconds.
+    /// One-tap durations under the timer editor's dial, in seconds.
     pub durations: Vec<u32>,
 }
 

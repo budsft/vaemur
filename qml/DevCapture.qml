@@ -11,7 +11,7 @@ import io.github.budsft.vaemur
 // accent value · parts ring button card (0 or 1 each; the group's color) ·
 // ownparts row [ring button card] (a timer's own; without them, its group's) ·
 // group index · view name · focus row · set key value · open settings|timer|
-// template|group · section n · tab n (the timer editor: 1 look, 3 steps) · sounds step (in the open editor) · close · click x y [right] · press x y ·
+// template|group · section n · tab n (1 look, 3 steps) · sounds step (in the open editor) · close · click x y [right] · press x y ·
 // move x y · release x y · wheel x y dy · hide · quit (x, y in window
 // coordinates)
 QtObject {

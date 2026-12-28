@@ -13,6 +13,7 @@ Item {
     property real iconSize: Math.round(size * 0.52)
     property string tip
     readonly property bool hovered: hoverHandler.hovered
+    readonly property bool pressed: tap.pressed
 
     signal clicked()
     signal rightClicked()

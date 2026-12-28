@@ -3,7 +3,7 @@ import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
 // How a timer looks: its color and where that shows, its ring, its card,
-// and the smaller touches.
+// and the smaller touches. A template leaves the color to its group.
 Column {
     id: page
 
@@ -15,6 +15,7 @@ Column {
     }
 
     Column {
+        visible: !page.draft.isTemplate
         width: parent.width
         spacing: 11
         Item {

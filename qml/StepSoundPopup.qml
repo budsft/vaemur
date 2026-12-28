@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
@@ -11,6 +10,7 @@ QQC2.Popup {
 
     property int step: -1
     property string value: "inherit"
+    property color accent: Ui.accent
     signal picked(int step, string sound)
 
     /// Opens it for a step, at the button `item`.
@@ -21,6 +21,7 @@ QQC2.Popup {
         open()
         list.currentIndex = Math.max(0, Util.stepSounds.findIndex(s => s.key === sound))
         list.positionViewAtIndex(list.currentIndex, ListView.Center)
+        list.forceActiveFocus()
     }
     function pick(sound) {
         popup.value = sound
@@ -33,11 +34,12 @@ QQC2.Popup {
     x: parent ? parent.width - width : 0
     y: parent ? parent.height + 4 : 0
     margins: 10
-    width: 240
+    width: 224
     height: 300
     padding: 6
     focus: true
     closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+    background: PopupPanel {}
 
     contentItem: ListView {
         id: list
@@ -50,54 +52,39 @@ QQC2.Popup {
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: true
         highlightMoveDuration: 0
-        QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: bar; policy: QQC2.ScrollBar.AlwaysOn }
         Keys.onReturnPressed: popup.pick(Util.stepSounds[currentIndex].key)
         Keys.onEnterPressed: popup.pick(Util.stepSounds[currentIndex].key)
         Keys.onSpacePressed: popup.pick(Util.stepSounds[currentIndex].key)
 
         section.property: "category"
-        section.delegate: QQC2.Label {
+        section.delegate: Text {
             required property string section
-            width: ListView.view.width
             // The first few have no category.
-            height: section.length ? implicitHeight + 12 : 0
+            height: section.length ? 30 : 0
             visible: section.length > 0
-            leftPadding: 8
+            leftPadding: 10
+            bottomPadding: 4
             verticalAlignment: Text.AlignBottom
             text: section
-            opacity: 0.6
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
+            color: Kirigami.Theme.textColor
+            opacity: 0.55
+            font.pixelSize: 11
             font.weight: Font.DemiBold
         }
 
-        delegate: QQC2.ItemDelegate {
+        delegate: PickEntry {
             required property string key
             required property string name
             required property int index
-            readonly property bool current: popup.value === key
-            width: ListView.view.width - bar.width - 4
-            highlighted: ListView.isCurrentItem && list.activeFocus
-            Accessible.role: Accessible.RadioButton
+            width: list.width
+            text: name
+            chosen: popup.value === key
+            current: list.activeFocus && list.currentIndex === index
+            accent: popup.accent
             Accessible.name: Util.stepSoundName(key)
-            Accessible.checked: current
             onClicked: {
                 list.currentIndex = index
                 popup.pick(key)
-            }
-            contentItem: RowLayout {
-                spacing: 8
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    text: name
-                    elide: Text.ElideRight
-                    font.weight: current ? Font.DemiBold : Font.Normal
-                }
-                Kirigami.Icon {
-                    visible: current
-                    Layout.preferredWidth: 16
-                    Layout.preferredHeight: 16
-                    source: "checkmark"
-                }
             }
         }
     }

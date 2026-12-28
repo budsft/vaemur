@@ -5,7 +5,7 @@ import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
 // Create (groupIndex = -1) or edit a group: name, icon and color. Its timer
-// template has its own page (TemplateEditor.qml).
+// template has its own page (in TimerEditor.qml).
 ColumnLayout {
     id: page
 

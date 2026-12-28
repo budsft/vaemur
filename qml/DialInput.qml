@@ -246,7 +246,7 @@ Item {
             visible: !input.routine
             anchors.horizontalCenter: parent.horizontalCenter
             draft: input.draft
-            size: input.draft.ms >= 36000000 && !input.clock ? 33 : 38
+            size: (input.draft.ms >= 36000000 && !input.clock ? 33 : 38) * Math.min(1, input.width / 252)
         }
         Text {
             visible: input.routine

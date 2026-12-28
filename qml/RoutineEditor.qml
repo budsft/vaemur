@@ -1,54 +1,45 @@
 import QtQuick
-import QtQuick.Layouts
-import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
-// Edits a routine: named steps with durations, played in order for a
-// number of rounds. The routines saved in Settings fill it in as presets
-// (breathing, Pomodoro, stretching...), and it can save itself as one.
-ColumnLayout {
+// Edits a routine: named steps with durations and sounds, played in order
+// for a number of rounds. A strip over the list shows how the steps share
+// a round, as the timer editor's dial does. Steps are dragged by their
+// numbers to reorder.
+Column {
     id: re
 
     /// The routine to start from ({steps:[{label,duration_ms,sound}], rounds,
     /// cue, pause_ms}) or null.
     property var initial: null
-    /// Offer the saved routines as presets, and saving to them.
-    property bool presets: true
-    /// The name "Save to routines" uses.
-    property string saveName: "My routine"
-    /// A preset was picked (its name, for an empty timer name).
-    signal presetPicked(string name)
-    spacing: 8
+    property color accent: Ui.accent
+    /// Steps shown before the list scrolls.
+    property int shownSteps: 5
 
+    /// How many times over, 0 for until stopped.
     property int rounds: 1
     property bool cue: true
     /// The pause between steps (ms), or -1 for the one in Settings.
     property int pauseMs: -1
-    /// Bumped on every change, for things that watch the routine.
+    /// Bumped on every change to the steps.
     property int revision: 0
+    /// The step under the pointer in the list or the strip, or -1.
+    property int hot: -1
 
     ListModel { id: steps; onDataChanged: re.revision++; onCountChanged: re.revision++; onRowsMoved: re.revision++ }
-    onRoundsChanged: revision++
-    onCueChanged: revision++
-    onPauseMsChanged: revision++
 
     function load(r) {
         steps.clear()
-        if (!r || !r.steps)
-            return
-        for (const s of r.steps)
+        for (const s of r && r.steps ? r.steps : [])
             steps.append({ label: s.label || "", ms: s.duration_ms, sound: s.sound || "inherit" })
-        re.rounds = r.rounds === undefined ? 1 : r.rounds
-        re.cue = r.cue === undefined ? true : r.cue
-        re.pauseMs = r.pause_ms ?? -1
+        if (!steps.count)
+            steps.append({ label: "", ms: 60000, sound: "inherit" })
+        re.rounds = r ? r.rounds ?? 1 : 1
+        re.cue = r ? r.cue ?? true : true
+        re.pauseMs = r ? r.pause_ms ?? -1 : -1
     }
-    function loadPreset(p) {
-        load(p)
-        re.presetPicked(p.name)
-    }
-    /// The routine as an object ({steps, rounds, cue, pause_ms}); no steps
-    /// when empty, no pause_ms for the one in Settings.
+    /// The routine as an object ({steps, rounds, cue, pause_ms}); no pause_ms
+    /// for the one in Settings.
     function value() {
         const list = []
         for (let i = 0; i < steps.count; i++) {
@@ -61,11 +52,6 @@ ColumnLayout {
             v.pause_ms = re.pauseMs
         return v
     }
-    /// The routine as JSON for App.setTimerRoutine ("" when it has no steps).
-    function json() {
-        const v = value()
-        return v.steps.length ? JSON.stringify(v) : ""
-    }
     /// Gives every step the sound in `family` that goes with its name (see
     /// Util.soundForStep), or the timer's chime.
     function fillSounds(family) {
@@ -73,318 +59,372 @@ ColumnLayout {
             steps.setProperty(i, "sound", family === "inherit" ? family : Util.soundForStep(steps.get(i).label, family))
         re.cue = true
     }
-    /// Saves the steps under `saveName` in Settings, replacing a routine of
-    /// the same name.
-    function saveToRoutines() {
-        const v = value()
-        if (!v.steps.length)
-            return
-        const name = re.saveName.trim() || "My routine"
-        const list = Ui.settings.routines.slice()
-        const at = list.findIndex(r => r.name === name)
-        const entry = Object.assign({ name: name, hint: at >= 0 ? (list[at].hint || "") : "" }, v)
-        if (at >= 0)
-            list[at] = entry
-        else
-            list.push(entry)
-        Ui.setSetting("routines", JSON.stringify(list))
-        savedNote.restart()
+    function addStep() {
+        steps.append({ label: "", ms: steps.get(steps.count - 1).ms, sound: "inherit" })
+        editStep(steps.count - 1)
     }
-    readonly property double total: {
+    /// Puts the cursor in a step's name.
+    function editStep(i) {
+        list.positionViewAtIndex(i, ListView.Contain)
+        Qt.callLater(() => { const row = list.itemAtIndex(i); if (row) row.edit() })
+    }
+
+    readonly property double roundMs: {
         re.revision
         let sum = 0
         for (let i = 0; i < steps.count; i++)
             sum += steps.get(i).ms
-        return sum * Math.max(1, re.rounds)
+        return sum
     }
-    /// What the pauses add to that: one between every two steps.
-    readonly property double totalPauses: (re.pauseMs >= 0 ? re.pauseMs : Ui.settings.step_pause_ms)
+    /// What the pauses add: one between every two steps.
+    readonly property double pausesMs: (re.pauseMs >= 0 ? re.pauseMs : Ui.settings.step_pause_ms)
         * (re.rounds === 0 ? steps.count : Math.max(0, steps.count * re.rounds - 1))
 
-    Component.onCompleted: {
-        load(initial)
-        if (steps.count === 0) {
-            const list = presets ? Ui.settings.routines : []
-            const box = list.find(r => r.name === "Box breathing") || list[0]
-            if (box)
-                load(box)
-            else
-                steps.append({ label: "", ms: 60000, sound: "inherit" })
-        }
-    }
-    Timer { id: savedNote; interval: 1800 }
+    Component.onCompleted: load(initial)
 
-    RowLayout {
-        visible: re.presets
-        Layout.fillWidth: true
-        QQC2.ComboBox {
-            id: presetBox
-            Layout.fillWidth: true
-            enabled: Ui.settings.routines.length > 0
-            model: [{ name: Ui.settings.routines.length ? "Start from a routine…" : "No saved routines" }]
-                   .concat(Ui.settings.routines)
-            textRole: "name"
-            currentIndex: 0
-            onActivated: index => {
-                if (index > 0)
-                    re.loadPreset(Ui.settings.routines[index - 1])
-                currentIndex = 0
-            }
-        }
-        QQC2.Button {
-            icon.name: savedNote.running ? "dialog-ok" : "document-save-as"
-            text: savedNote.running ? "Saved" : "Save as routine"
-            flat: true
-            onClicked: re.saveToRoutines()
-            QQC2.ToolTip.visible: hovered
-            QQC2.ToolTip.delay: 400
-            QQC2.ToolTip.text: "Keep these steps as “" + (re.saveName.trim() || "My routine")
-                               + "” in the presets (edit them in Settings › Presets)"
-        }
-    }
-
-    // The steps, in a box that grows to four rows and then scrolls, so a
-    // long routine doesn't stretch the editor.
-    QQC2.TextField { id: rowProbe; visible: false }
-    Rectangle {
-        Layout.fillWidth: true
-        readonly property int shown: Math.min(4, steps.count)
-        Layout.preferredHeight: shown * rowProbe.implicitHeight + Math.max(0, shown - 1) * stepList.spacing + 12
-        radius: 10
-        color: Qt.alpha(Kirigami.Theme.textColor, 0.03)
-        border.width: 1
-        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
-
-        ListView {
-            id: stepList
-            anchors.fill: parent
-            anchors.topMargin: 6
-            anchors.bottomMargin: 6
-            anchors.leftMargin: 12
-            anchors.rightMargin: 4
-            clip: true
-            spacing: 4
+    // -- the round at a glance -------------------------------------------------
+    Row {
+        id: strip
+        width: parent.width
+        height: 20
+        spacing: steps.count > 24 ? 1 : 3
+        readonly property real room: width - spacing * (steps.count - 1)
+        Repeater {
             model: steps
-            boundsBehavior: Flickable.StopAtBounds
-            // Always on: the bar gets its own lane rather than covering the
-            // buttons (Breeze still hides it while everything fits).
-            QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: stepBar; policy: QQC2.ScrollBar.AlwaysOn }
-            readonly property bool scrolls: contentHeight > height + 1
-            // Rows keep 12 px clear of the right edge, as on the left, or of
-            // the scroll bar when there is one.
-            readonly property real lane: scrolls ? stepBar.width + 12 : 8
-
-            delegate: RowLayout {
-                id: stepRow
+            Item {
+                id: part
                 required property int index
-                required property string label
                 required property double ms
-                required property string sound
-                width: stepList.width - stepList.lane
-                height: rowProbe.implicitHeight
-                spacing: 4
+                width: strip.room * ms / Math.max(1, re.roundMs)
+                height: strip.height
+                Rectangle {
+                    y: 2
+                    width: parent.width
+                    height: 7
+                    radius: Math.min(3.5, width / 2)
+                    color: Qt.alpha(re.accent, part.index % 2 ? 0.42 : 1)
+                    opacity: re.hot < 0 || re.hot === part.index ? 1 : 0.4
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
+                }
+                Behavior on width { NumberAnimation { duration: 160 * Ui.motion; easing.type: Easing.OutCubic } }
+                HoverHandler {
+                    cursorShape: Qt.PointingHandCursor
+                    onHoveredChanged: if (hovered) re.hot = part.index; else if (re.hot === part.index) re.hot = -1
+                }
+                TapHandler { onTapped: re.editStep(part.index) }
+            }
+        }
+    }
 
-                QQC2.Label {
-                    text: (stepRow.index + 1) + "."
-                    opacity: 0.6
-                    Layout.preferredWidth: 20
+    // -- the steps ---------------------------------------------------------------
+    ListView {
+        id: list
+        readonly property real rowHeight: 38
+        readonly property bool scrolls: contentHeight > height + 1
+        /// Being dragged to another place.
+        property int held: -1
+        // The rows' fills reach out to the sides, their text lines up.
+        x: -10
+        width: parent.width + 20
+        height: Math.min(re.shownSteps + (steps.count > re.shownSteps ? 0.5 : 0), steps.count) * rowHeight
+        clip: true
+        model: steps
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: scrolls && held < 0
+        move: Transition { NumberAnimation { property: "y"; duration: 140 * Ui.motion; easing.type: Easing.OutCubic } }
+        moveDisplaced: Transition { NumberAnimation { property: "y"; duration: 140 * Ui.motion; easing.type: Easing.OutCubic } }
+
+        delegate: Rectangle {
+            id: row
+            required property int index
+            required property string label
+            required property double ms
+            required property string sound
+            readonly property bool lit: rowHover.hovered && list.held < 0 || list.held === index
+            function edit() { nameInput.forceActiveFocus(); nameInput.selectAll() }
+
+            width: list.width
+            height: list.rowHeight
+            z: list.held === index ? 2 : 1
+            radius: 10
+            color: list.held === index ? Qt.tint(Kirigami.Theme.backgroundColor, Qt.alpha(re.accent, 0.22))
+                 : lit || re.hot === index ? Qt.alpha(Kirigami.Theme.textColor, 0.05) : "transparent"
+
+            HoverHandler {
+                id: rowHover
+                onHoveredChanged: if (hovered) re.hot = row.index; else if (re.hot === row.index) re.hot = -1
+            }
+
+            // Its number, a grip under the pointer. The arrow keys move the
+            // step too.
+            Item {
+                id: grip
+                x: 6
+                width: 26
+                height: parent.height
+                activeFocusOnTab: true
+                function moveTo(i) {
+                    i = Math.max(0, Math.min(steps.count - 1, i))
+                    if (i === row.index)
+                        return
+                    if (list.held >= 0)
+                        list.held = i
+                    steps.move(row.index, i, 1)
+                    re.hot = i
+                    list.positionViewAtIndex(i, ListView.Contain)
                 }
-                QQC2.TextField {
-                    // Step names are short: the field stops growing, and the
-                    // spare room goes before the buttons.
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: 180
-                    text: stepRow.label
-                    placeholderText: "Step " + (stepRow.index + 1)
-                    onTextEdited: steps.setProperty(stepRow.index, "label", text)
+                Keys.onUpPressed: moveTo(row.index - 1)
+                Keys.onDownPressed: moveTo(row.index + 1)
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 24
+                    height: 24
+                    radius: 7
+                    visible: grip.activeFocus
+                    color: Qt.alpha(re.accent, 0.25)
                 }
-                QQC2.TextField {
-                    id: dur
-                    Layout.preferredWidth: 72
-                    horizontalAlignment: Text.AlignHCenter
-                    text: Util.formatShort(stepRow.ms)
-                    readonly property double parsed: Util.parseDuration(text)
-                    color: parsed > 0 ? Kirigami.Theme.textColor : Kirigami.Theme.negativeTextColor
-                    QQC2.ToolTip.visible: activeFocus
-                    QQC2.ToolTip.text: "Seconds, m:ss, or like 1m30s"
-                    onEditingFinished: {
-                        if (parsed > 0)
-                            steps.setProperty(stepRow.index, "ms", Math.min(parsed, 100 * 3600000 - 1000))
-                        text = Util.formatShort(steps.get(stepRow.index).ms)
-                    }
+                Text {
+                    visible: !gripIcon.visible
+                    anchors.centerIn: parent
+                    text: row.index + 1
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.5
+                    font.pixelSize: 12
+                    font.features: { "tnum": 1 }
                 }
-                Item { Layout.fillWidth: true }
-                // What the step sounds like, by name where there is room.
-                QQC2.AbstractButton {
-                    id: soundButton
-                    readonly property bool own: stepRow.sound !== "inherit"
-                    readonly property bool named: stepRow.width >= 400
-                    Layout.preferredWidth: named ? 98 : 26
-                    Layout.preferredHeight: 26
-                    text: Util.stepSoundShort(stepRow.sound)
-                    enabled: re.cue
-                    opacity: enabled ? 1 : 0.7
-                    onClicked: soundPopup.openFor(stepRow.index, stepRow.sound, soundButton)
-                    Accessible.name: "Sound of step " + (stepRow.index + 1) + ": " + Util.stepSoundName(stepRow.sound)
-                    QQC2.ToolTip.visible: hovered && !soundPopup.opened
-                    QQC2.ToolTip.delay: 700
-                    QQC2.ToolTip.text: "Sound: " + Util.stepSoundName(stepRow.sound)
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    background: Rectangle {
-                        radius: 13
-                        color: Qt.alpha(Kirigami.Theme.textColor, soundButton.hovered || soundButton.down ? 0.12
-                                                                 : soundButton.own ? 0.07 : 0)
-                        border.width: soundButton.visualFocus ? 2 : 0
-                        border.color: Kirigami.Theme.focusColor
-                    }
-                    contentItem: Item {
-                        Kirigami.Icon {
-                            id: soundIcon
-                            x: soundButton.named ? 8 : (parent.width - width) / 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 14
-                            height: 14
-                            isMask: true
-                            source: stepRow.sound === "none" ? "audio-volume-muted" : "audio-volume-high"
-                            color: Kirigami.Theme.textColor
-                            opacity: soundButton.own ? 1 : 0.6
-                        }
-                        QQC2.Label {
-                            visible: soundButton.named
-                            anchors.left: soundIcon.right
-                            anchors.leftMargin: 5
-                            anchors.right: parent.right
-                            anchors.rightMargin: 6
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: soundButton.text
-                            elide: Text.ElideRight
-                            font.pointSize: Kirigami.Theme.smallFont.pointSize
-                            opacity: soundButton.own ? 1 : 0.6
-                        }
-                    }
+                Kirigami.Icon {
+                    id: gripIcon
+                    visible: steps.count > 1 && (row.lit || grip.activeFocus)
+                    anchors.centerIn: parent
+                    width: 16
+                    height: 16
+                    source: "handle-sort"
+                    isMask: true
+                    color: Kirigami.Theme.textColor
+                    opacity: 0.7
                 }
-                IconButton {
-                    size: 26
-                    icon: "go-up"
-                    tip: "Earlier"
-                    enabled: stepRow.index > 0
-                    opacity: enabled ? 1 : 0.3
-                    onClicked: steps.move(stepRow.index, stepRow.index - 1, 1)
-                }
-                IconButton {
-                    size: 26
-                    icon: "go-down"
-                    tip: "Later"
-                    enabled: stepRow.index < steps.count - 1
-                    opacity: enabled ? 1 : 0.3
-                    onClicked: steps.move(stepRow.index, stepRow.index + 1, 1)
-                }
-                IconButton {
-                    size: 26
-                    icon: "list-remove"
-                    tip: "Remove"
+                MouseArea {
+                    anchors.fill: parent
                     enabled: steps.count > 1
-                    opacity: enabled ? 1 : 0.3
-                    onClicked: steps.remove(stepRow.index)
+                    preventStealing: true
+                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onPressed: list.held = row.index
+                    onReleased: list.held = -1
+                    onCanceled: list.held = -1
+                    onPositionChanged: event => {
+                        if (pressed)
+                            grip.moveTo(Math.floor(mapToItem(list.contentItem, event.x, event.y).y / list.rowHeight))
+                    }
                 }
+                Accessible.role: Accessible.Button
+                Accessible.name: "Move step " + (row.index + 1)
             }
+
+            FieldText {
+                id: nameInput
+                anchors.left: grip.right
+                anchors.leftMargin: 2
+                anchors.right: soundButton.left
+                anchors.rightMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                accent: re.accent
+                text: row.label
+                hint: "Step " + (row.index + 1)
+                name: "Name of step " + (row.index + 1)
+                onEdited: text => steps.setProperty(row.index, "label", text)
+                onAccepted: if (row.index < steps.count - 1) re.editStep(row.index + 1)
+            }
+
+            // What the step sounds like, by name where there is room.
+            Rectangle {
+                id: soundButton
+                readonly property bool own: row.sound !== "inherit"
+                readonly property bool named: row.width >= 380
+                anchors.right: timeInput.left
+                anchors.rightMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                width: named ? 114 : 28
+                height: 26
+                radius: 13
+                enabled: re.cue
+                opacity: !enabled ? 0.35 : own || soundHover.hovered || activeFocus ? 1 : 0.6
+                color: soundHover.hovered || activeFocus ? Qt.alpha(Kirigami.Theme.textColor, 0.1)
+                     : own ? Qt.alpha(Kirigami.Theme.textColor, 0.06) : "transparent"
+                activeFocusOnTab: true
+                Keys.onSpacePressed: sounds.openFor(row.index, row.sound, soundButton)
+                Keys.onReturnPressed: sounds.openFor(row.index, row.sound, soundButton)
+                Kirigami.Icon {
+                    id: soundIcon
+                    x: soundButton.named ? 9 : (parent.width - width) / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 14
+                    height: 14
+                    isMask: true
+                    source: row.sound === "none" ? "audio-volume-muted" : "audio-volume-high"
+                    color: Kirigami.Theme.textColor
+                }
+                Text {
+                    visible: soundButton.named
+                    anchors.left: soundIcon.right
+                    anchors.leftMargin: 6
+                    anchors.right: parent.right
+                    anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Util.stepSoundShort(row.sound)
+                    elide: Text.ElideRight
+                    color: Kirigami.Theme.textColor
+                    font.pixelSize: 12
+                }
+                HoverHandler { id: soundHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: sounds.openFor(row.index, row.sound, soundButton) }
+                Tip { shown: soundHover.hovered && !sounds.opened; text: "Sound: " + Util.stepSoundName(row.sound) }
+                Accessible.role: Accessible.Button
+                Accessible.name: "Sound of step " + (row.index + 1) + ": " + Util.stepSoundName(row.sound)
+            }
+
+            FieldText {
+                id: timeInput
+                anchors.right: removeButton.left
+                anchors.rightMargin: 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: 66
+                accent: re.accent
+                horizontalAlignment: TextInput.AlignRight
+                text: Util.formatShort(row.ms)
+                name: "Length of step " + (row.index + 1)
+                tip: "Seconds, m:ss, or like 1m30s"
+                valid: Util.parseDuration(shown) > 0
+                function put(ms) {
+                    steps.setProperty(row.index, "ms", Math.max(1000, Math.min(100 * 3600000 - 1000, ms)))
+                    reset()
+                }
+                onFinished: text => {
+                    const ms = Util.parseDuration(text)
+                    if (ms > 0)
+                        put(ms)
+                    else
+                        reset()
+                }
+                // By a second, five from a minute up, a minute from ten.
+                onStepped: by => put(row.ms + by * (row.ms < 60000 ? 1000 : row.ms < 600000 ? 5000 : 60000))
+            }
+
+            IconButton {
+                id: removeButton
+                anchors.right: parent.right
+                anchors.rightMargin: list.scrolls ? 12 : 6
+                anchors.verticalCenter: parent.verticalCenter
+                size: 26
+                icon: "window-close"
+                tip: "Remove"
+                enabled: steps.count > 1
+                opacity: !enabled ? 0 : row.lit || activeFocus ? 0.9 : 0.3
+                onClicked: steps.remove(row.index)
+            }
+        }
+
+        // How far down a long routine is.
+        Rectangle {
+            visible: list.scrolls
+            anchors.right: parent.right
+            anchors.rightMargin: 3
+            y: list.visibleArea.yPosition * list.height
+            width: 3
+            height: list.visibleArea.heightRatio * list.height
+            radius: 1.5
+            color: Kirigami.Theme.textColor
+            opacity: 0.25
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        QQC2.Button {
+    Item {
+        width: parent.width
+        height: 42
+        TextButton {
+            x: -10
+            anchors.verticalCenter: parent.verticalCenter
             text: "Add step"
-            icon.name: "list-add"
-            flat: true
+            icon: "list-add"
             enabled: steps.count < 64
-            onClicked: {
-                steps.append({ label: "", ms: steps.count ? steps.get(steps.count - 1).ms : 30000, sound: "inherit" })
-                stepList.positionViewAtEnd()
-            }
+            onClicked: re.addStep()
         }
-        Item { Layout.fillWidth: true }
-        QQC2.Label {
-            opacity: 0.65
-            text: steps.count + (steps.count === 1 ? " step" : " steps") + " · total " + Util.formatShort(re.total)
-                  + (re.totalPauses >= 500 ? " + " + Util.formatShort(re.totalPauses) + " pauses" : "")
-                  + (re.rounds === 0 ? " a round" : "")
+        Text {
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            color: Kirigami.Theme.textColor
+            opacity: 0.6
+            font.pixelSize: 12
+            font.features: { "tnum": 1 }
+            text: Util.formatShort(re.roundMs * Math.max(1, re.rounds)) + (re.rounds === 0 ? " a round" : " in all")
+                  + (re.pausesMs >= 500 ? ", " + Util.formatShort(re.pausesMs) + " of pauses" : "")
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
-        QQC2.Label { text: "Rounds:" }
-        QQC2.SpinBox {
-            from: 0
+    // -- how it plays ------------------------------------------------------------
+    SettingLine {
+        width: parent.width
+        label: "Rounds"
+        note: re.rounds === 0 ? "until you stop it" : ""
+        Stepper {
+            anchors.verticalCenter: parent.verticalCenter
+            accent: re.accent
+            name: "Rounds"
             to: 999
             value: re.rounds
-            onValueModified: re.rounds = value
-            textFromValue: (v, locale) => v === 0 ? "∞" : String(v)
-            valueFromText: (t, locale) => t === "∞" ? 0 : parseInt(t)
-        }
-        QQC2.Label {
-            Layout.fillWidth: true
-            opacity: 0.6
-            wrapMode: Text.Wrap
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
-            text: "∞ keeps going until you stop it"
+            // Below one is endless.
+            label: v => v === 0 ? "∞" : String(v)
+            onMoved: v => re.rounds = v
         }
     }
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
-        QQC2.Label { text: "Pause between steps:" }
-        StepPauseBox {
-            allowInherit: true
-            pauseMs: re.pauseMs
-            onPicked: ms => re.pauseMs = ms
+    PickLine {
+        width: parent.width
+        label: "Pause between steps"
+        accent: re.accent
+        value: String(re.pauseMs)
+        options: {
+            const name = ms => ms <= 0 ? "None" : (ms / 1000).toLocaleString(Qt.locale(), "f", ms % 1000 ? 1 : 0) + " s"
+            return [{ key: "-1", name: "Default (" + name(Ui.settings.step_pause_ms) + ")" }].concat(
+                Array.from({ length: 21 }, (_, i) => ({ key: String(i * 500), name: name(i * 500) })))
         }
-        Item { Layout.fillWidth: true }
+        onPicked: key => re.pauseMs = +key
     }
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
-        QQC2.Switch {
-            text: "Sound at each step"
-            checked: re.cue
-            onToggled: {
-                re.cue = checked
-                checked = Qt.binding(() => re.cue)
-            }
-        }
-        Item { Layout.fillWidth: true }
-        QQC2.Button {
+    SettingLine {
+        width: parent.width
+        label: "Sound at each step"
+        TextButton {
+            id: fill
+            anchors.verticalCenter: parent.verticalCenter
+            visible: re.cue
             text: "Set all"
-            icon.name: "audio-volume-high"
-            flat: true
-            down: fillMenu.opened || pressed
-            onClicked: fillMenu.opened ? fillMenu.close() : fillMenu.open()
-            QQC2.ToolTip.visible: hovered && !fillMenu.opened
-            QQC2.ToolTip.delay: 400
-            QQC2.ToolTip.text: "Picks every step's sound from its name. To choose one step's, press the sound in its row."
-            QQC2.Menu {
-                id: fillMenu
+            tip: families.opened ? "" : "Picks every step's sound from its name. To choose one step's, press the sound in its row."
+            onClicked: families.open()
+            PickList {
+                id: families
                 x: parent.width - width
-                y: -height
-                closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutsideParent
-                QQC2.MenuItem { text: "The timer's chime"; onTriggered: re.fillSounds("inherit") }
-                QQC2.MenuSeparator {}
-                QQC2.MenuItem { text: "Voice says the step"; onTriggered: re.fillSounds("voice") }
-                QQC2.MenuItem { text: "Whisper says the step"; onTriggered: re.fillSounds("whisper") }
-                QQC2.MenuItem { text: "Breathes along"; onTriggered: re.fillSounds("breath") }
+                y: -height - 6
+                accent: re.accent
+                options: [{ key: "inherit", name: "The timer's chime" }, { key: "voice", name: "Voice says the step" },
+                          { key: "whisper", name: "Whisper says the step" }, { key: "breath", name: "Breathes along" }]
+                onPicked: key => re.fillSounds(key)
             }
+        }
+        Toggle {
+            anchors.verticalCenter: parent.verticalCenter
+            name: "Sound at each step"
+            accent: re.accent
+            on: re.cue
+            onToggled: on => re.cue = on
         }
     }
 
     StepSoundPopup {
-        id: soundPopup
+        id: sounds
+        accent: re.accent
         onPicked: (step, sound) => steps.setProperty(step, "sound", sound)
     }
     // DevCapture opens it through Ui.
     Connections {
         target: Ui
-        function onPickStepSound(step) { soundPopup.openFor(step, steps.get(step).sound, stepList.itemAtIndex(step)) }
+        function onPickStepSound(step) { sounds.openFor(step, steps.get(step).sound, list.itemAtIndex(step)) }
     }
 }

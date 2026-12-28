@@ -167,7 +167,6 @@ Column {
                         RoutineEditor {
                             id: editor
                             Layout.fillWidth: true
-                            presets: false
                             initial: card.r
                         }
                         RowLayout {

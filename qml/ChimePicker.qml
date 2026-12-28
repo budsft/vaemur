@@ -9,17 +9,12 @@ import io.github.budsft.vaemur
 RowLayout {
     id: cp
 
-    property string value: "inherit"
-    property bool allowInherit: true
-    /// What "Default" resolves to, shown in its label and used by preview.
-    property string inheritsFrom: Ui.settings.chime
-    readonly property var options: (allowInherit
-        ? [{ key: "inherit", name: "Default (" + Util.chimeName(inheritsFrom) + ")", category: "" }]
-        : []).concat([{ key: "random", name: "Random", category: "" }], Util.chimes)
+    property string value: "classic"
+    readonly property var options: [{ key: "random", name: "Random", category: "" }].concat(Util.chimes)
     spacing: 6
 
     function preview() {
-        Native.previewChime(Util.pickChime(cp.value === "inherit" ? cp.inheritsFrom : cp.value))
+        Native.previewChime(Util.pickChime(cp.value))
     }
 
     QQC2.ComboBox {
