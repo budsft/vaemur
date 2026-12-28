@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Window
-import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
@@ -113,11 +112,10 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onClicked: chrome.closeRequested()
 
-        QQC2.ToolTip.visible: containsMouse
-        QQC2.ToolTip.delay: 900
-        QQC2.ToolTip.text: "Close (timers keep running)"
+        // No tooltip: the light says enough, and a box would cover it.
         Accessible.role: Accessible.Button
         Accessible.name: "Close"
+        Accessible.description: "Timers keep running"
         Accessible.onPressAction: chrome.closeRequested()
     }
 
