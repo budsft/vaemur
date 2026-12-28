@@ -1,3 +1,17 @@
+vaemur (0.3.4) unstable; urgency=medium
+
+  * Timers are set by a dial: drag around its ring, a turn for each hour, or
+    type over the digits in its middle. "Ends at" turns it into a clock
+    face, and a routine shows an arc for each step.
+  * Ring and card styles are picked by eye, on a page of their own.
+  * A routine's steps are edited in place and dragged into order, with a
+    strip that shows how they share a round. Settings > Presets uses the
+    same list.
+  * Group templates open on the same dial.
+  * The name can be typed as soon as an editor opens.
+
+ -- budsft <budsft@users.noreply.github.com>  Mon, 28 Dec 2026 01:43:09 -0700
+
 vaemur (0.3.3) unstable; urgency=medium
 
   * Resting the pointer on the close button no longer opens a tooltip over

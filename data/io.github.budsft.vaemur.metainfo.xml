@@ -69,6 +69,19 @@
     <binary>vaemur</binary>
   </provides>
   <releases>
+    <release version="0.3.4" date="2026-12-28">
+      <description>
+        <p>Set timers by a dial:</p>
+        <ul>
+          <li>Drag around the ring to set a timer, a turn for each hour, or type over the digits in its middle</li>
+          <li>Ends at turns the dial into a clock face, and a routine shows an arc for each step</li>
+          <li>Pick ring and card styles by eye, on a page of their own</li>
+          <li>Routine steps are edited in place and dragged into order, in Settings, Presets too</li>
+          <li>Group templates open on the same dial</li>
+          <li>The name can be typed as soon as an editor opens</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.3" date="2026-12-27">
       <description>
         <p>A quieter close button:</p>
