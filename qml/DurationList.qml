@@ -4,8 +4,8 @@ import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
 
-// Settings › Presets › Durations: the one-tap times under the duration
-// wheels. Remove one with its ×, add one by typing it.
+// Settings › Presets › Durations: the one-tap times under the editor's
+// dial. Remove one with its ×, add one by typing it.
 Column {
     id: list
 
@@ -27,7 +27,7 @@ Column {
         width: parent.width
         wrapMode: Text.Wrap
         opacity: 0.7
-        text: "One tap under the duration wheels when adding or editing a timer. The editor's last chip keeps the time it shows."
+        text: "One tap under the dial when adding or editing a timer. The dial's “+ Keep” adds the time it shows."
     }
 
     Flow {

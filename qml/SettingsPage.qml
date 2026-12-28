@@ -453,7 +453,6 @@ Item {
                 Kirigami.FormData.label: "Chime:"
                 Layout.preferredWidth: 280
                 enabled: page.s.sound
-                allowInherit: false
                 value: page.s.chime || "classic"
                 onValueChanged: if (value !== page.s.chime) Ui.setSetting("chime", value)
             }

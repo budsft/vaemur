@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import io.github.budsft.vaemur
@@ -10,6 +11,10 @@ Item {
     property real radius: 18
     readonly property bool shown: loader.status === Loader.Ready && loader.item !== null
 
+    /// The page draws its own margins and close button (`ownFrame`); the
+    /// panel then also eases to a new size when the page turns.
+    readonly property bool ownFrame: loader.item !== null && loader.item.ownFrame === true
+
     signal opening()
 
     visible: shown || fade.running
@@ -18,12 +23,19 @@ Item {
     function open(url, props) {
         sheet.opening()
         loader.setSource(url, props)
-        if (loader.item)
+        // Unless the page put it on a field of its own.
+        if (loader.item && !holds(loader.item, Window.activeFocusItem))
             loader.item.forceActiveFocus()
     }
 
     function close() {
         loader.source = ""
+    }
+
+    function holds(ancestor, item) {
+        while (item && item !== ancestor)
+            item = item.parent
+        return !!item
     }
 
     Rectangle {
@@ -50,9 +62,25 @@ Item {
         id: panel
         visible: sheet.shown
         anchors.centerIn: parent
-        width: Math.min(sheet.width - 24, loader.item ? loader.item.implicitWidth + 40 : 400)
-        height: Math.min(sheet.height - 24, flick.contentHeight + 32)
-        radius: 16
+        width: Math.min(sheet.width - 24, loader.item ? loader.item.implicitWidth + 2 * sidePad : 400)
+        height: Math.min(sheet.height - 24, fullHeight)
+        radius: sheet.ownFrame ? 22 : 16
+        readonly property real pad: sheet.ownFrame ? 0 : 16
+        readonly property real sidePad: sheet.ownFrame ? 0 : 20
+        readonly property real fullHeight: flick.contentHeight + 2 * pad
+        // Only between pages, not while the sheet opens.
+        property bool settled: false
+        Timer {
+            interval: 160
+            running: sheet.shown && sheet.ownFrame
+            onTriggered: panel.settled = true
+        }
+        Connections {
+            target: sheet
+            function onShownChanged() { if (!sheet.shown) panel.settled = false }
+        }
+        Behavior on width { enabled: panel.settled; NumberAnimation { duration: 180 * Ui.motion; easing.type: Easing.OutCubic } }
+        Behavior on height { enabled: panel.settled; NumberAnimation { duration: 180 * Ui.motion; easing.type: Easing.OutCubic } }
         color: Kirigami.Theme.backgroundColor
         border.width: 1
         border.color: Qt.alpha(Kirigami.Theme.textColor, 0.14)
@@ -70,15 +98,16 @@ Item {
         Flickable {
             id: flick
             anchors.fill: parent
-            anchors.margins: 16
-            anchors.leftMargin: 20
-            anchors.rightMargin: 20
+            anchors.margins: panel.pad
+            anchors.leftMargin: panel.sidePad
+            anchors.rightMargin: panel.sidePad
             contentWidth: width
             contentHeight: loader.item ? loader.item.implicitHeight : 0
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             QQC2.ScrollBar.vertical: QQC2.ScrollBar { id: flickBar }
-            readonly property bool overflows: contentHeight > height + 1
+            // Against the room there is, not a height still easing there.
+            readonly property bool overflows: panel.fullHeight > sheet.height - 24 + 1
 
             // Leaves the scroll bar its own lane when the page is too tall.
             Loader {
@@ -90,6 +119,7 @@ Item {
 
         // Close, in the corner of every sheet (like Cancel for editors).
         IconButton {
+            visible: !sheet.ownFrame
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.margins: 12
